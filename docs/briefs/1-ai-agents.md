@@ -1,7 +1,7 @@
 # Brief: AI & agents — Garima (team lead)
 
 > **How to use:** paste this file + `AGENTS.md` + `CONTRACTS.md` + `docs/GIT_WORKFLOW.md` into your AI at the start of every chat.
-> First time? Do **Part A** of `docs/GIT_WORKFLOW.md` (one-time setup). For every task, follow **Part B** (new branch → test → commit → push → pull request).
+> First time? Do **Part A** of `docs/GIT_WORKFLOW.md` (one-time setup). Your branch is `agents`. Daily, follow **Part B** (save to your branch → pull main → merge into main when it works).
 
 ## Who I am and what I own
 I am Garima, team lead of GulabJamun, building **Ruchi-Setu** (WhatsApp assistant for home food makers).
@@ -38,13 +38,12 @@ I also edit the shared files `backend/app/models.py`, `CONTRACTS.md`, `AGENTS.md
 - In each Lyzr agent's system prompt: paste the JSON schema of its output model and the rules above; ask for **JSON only, no markdown**.
 - Parse with `IntakeResult.model_validate_json(raw)`. If parsing fails: strip code fences, retry once, then return `intent="not_an_order"` with `missing_fields=["unreadable"]`.
 
-## Starting your first task
+## Your branch
 ```cmd
-git checkout main
-git pull
-git checkout -b agents/intake
+git checkout -b agents
+git push -u origin agents
 ```
-Each row below = its own branch and pull request (e.g. `agents/intake`, then the next task on a new branch).
+Work on `agents` for every task below. When a task's "Done when" passes, merge it into `main` (GIT_WORKFLOW Part B step 3).
 
 ## Day-by-day
 | Day | Task | Done when |
@@ -55,7 +54,7 @@ Each row below = its own branch and pull request (e.g. `agents/intake`, then the
 | 4 | Stock-in flow (§5c), story writer, edge cases (missing fields, REDO, cancelled) | All §5 rows covered |
 | 5 | Full demo run with team | Demo script in README works start to finish |
 
-Every evening: review and merge the team's pull requests.
+Every evening: check everyone has merged into `main`, then `git pull origin main` and run the full flow.
 
 ## Tests I must write (`backend/tests/test_agents.py`, `test_orchestrator.py`)
 - 10+ sample messages → expected `IntakeResult` (use a fake `call_agent` returning saved JSON, so tests don't need internet).

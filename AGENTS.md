@@ -18,7 +18,7 @@ Hackathon: Tech4Bharat · GAVS Hackathon 2026 · PS 6.3 · Team GulabJamun.
 2. **Only edit your own folder.** If you need something from another folder, call its public function
    (listed in CONTRACTS.md). Do not rewrite another person's code. Do not copy it into your folder.
 3. **No new libraries** without asking the team. The allowed list is below.
-4. **Small pull requests, merged daily.** One feature per PR. The team lead reviews before merge.
+4. **Merge into `main` daily.** Only when your tests pass.
 5. **Fake it till it's ready.** If a part you depend on isn't built yet, use the fake data in `data/`
    or a stub that returns a valid model from `models.py`.
 6. **The seller approves every label and every price.** Never send a label or price to a buyer without approval.
@@ -72,12 +72,12 @@ Write your name next to your role in README.md.
 - No print debugging left in merged code; use `logging`.
 
 ## Git workflow
-**Follow [docs/GIT_WORKFLOW.md](docs/GIT_WORKFLOW.md) step by step** — new branch, test, commit, push, pull request, merge.
-Short version:
-- `main` is protected. Never commit or push to it directly.
-- `git checkout main` → `git pull` → `git checkout -b <area>/<task>` → code → test → commit → `git push -u origin <area>/<task>` → open PR.
-- Before every push (from `backend/`): `ruff format .` then `ruff check .` then `pytest`. All must pass.
-- AI assistants must never suggest `git push --force`, `git reset --hard`, or editing another person's folder.
+**Follow [docs/GIT_WORKFLOW.md](docs/GIT_WORKFLOW.md).** Short version:
+- Each person has one branch: `agents`, `whatsapp`, `tools` or `labels`. Work and push there any time.
+- Start of day: `git pull origin main` (gets everyone's work).
+- When a piece works and tests pass: merge your branch into `main` (GIT_WORKFLOW Part B step 3). No pull requests.
+- Before merging (from `backend/`): `ruff format .` then `ruff check .` then `pytest`. All must pass.
+- AI assistants must never suggest `git push --force`, `git reset --hard`, `git rebase`, or editing another person's folder.
 
 ## Prompt to give any AI before asking it to code
 ```

@@ -1,7 +1,7 @@
 # Brief: Labels & website — ____________ (your name)
 
 > **How to use:** paste this file + `AGENTS.md` + `CONTRACTS.md` + `docs/GIT_WORKFLOW.md` into your AI at the start of every chat.
-> First time? Do **Part A** of `docs/GIT_WORKFLOW.md` (one-time setup). For every task, follow **Part B** (new branch → test → commit → push → pull request).
+> First time? Do **Part A** of `docs/GIT_WORKFLOW.md` (one-time setup). Your branch is `labels`. Daily, follow **Part B** (save to your branch → pull main → merge into main when it works).
 
 ## Who I am and what I own
 I am on team GulabJamun, building **Ruchi-Setu** (WhatsApp assistant for home food makers).
@@ -43,13 +43,12 @@ Pages (CONTRACTS.md §8):
 4. **Orders** — sorted by delivery date, status colour chips. Each order shows its items, sale price vs MRP, and links to label PDFs. Buttons: Confirm, Approve. "New order" form (fields, or a free-text box that goes through the AI).
 5. **Batch lookup** — type a batch number → product, dates, and which orders/buyers got it (traceability).
 
-## Starting your first task
+## Your branch
 ```cmd
-git checkout main
-git pull
-git checkout -b labels/pdf
+git checkout -b labels
+git push -u origin labels
 ```
-Each row below = its own branch and pull request (e.g. `labels/pdf`, then the next task on a new branch).
+Work on `labels` for every task below. When a task's "Done when" passes, merge it into `main` (GIT_WORKFLOW Part B step 3).
 
 ## Day-by-day
 | Day | Task | Done when |
@@ -68,4 +67,4 @@ Each row below = its own branch and pull request (e.g. `labels/pdf`, then the ne
 ## Don'ts
 - Don't calculate stock, cost or nutrition in the label or website — get them from tools/API.
 - Don't change the API shapes; if you need a new field, ask the team.
-- Run `npx prettier --write .` before every pull request.
+- Run `npx prettier --write .` before every merge into `main`.
