@@ -1,7 +1,6 @@
 # Ruchi-Setu
 
 WhatsApp assistant that helps home food makers sell beyond their town: proper FSSAI labels, batch records and real costing.
-Tech4Bharat · GAVS Hackathon 2026 · PS 6.3 · Team GulabJamun.
 
 **Before writing any code, read [AGENTS.md](AGENTS.md) and [CONTRACTS.md](CONTRACTS.md).**
 
