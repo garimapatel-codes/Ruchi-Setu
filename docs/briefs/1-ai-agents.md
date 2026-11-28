@@ -1,6 +1,7 @@
 # Brief: AI & agents — Garima (team lead)
 
-> **How to use:** paste this file + `AGENTS.md` + `CONTRACTS.md` into your AI at the start of every chat.
+> **How to use:** paste this file + `AGENTS.md` + `CONTRACTS.md` + `docs/GIT_WORKFLOW.md` into your AI at the start of every chat.
+> First time? Do **Part A** of `docs/GIT_WORKFLOW.md` (one-time setup). For every task, follow **Part B** (new branch → test → commit → push → pull request).
 
 ## Who I am and what I own
 I am Garima, team lead of GulabJamun, building **Ruchi-Setu** (WhatsApp assistant for home food makers).
@@ -36,6 +37,14 @@ I also edit the shared files `backend/app/models.py`, `CONTRACTS.md`, `AGENTS.md
 - Agent IDs and API key from `.env`: `LYZR_API_KEY`, `LYZR_INTAKE_AGENT_ID`, `LYZR_SETUP_AGENT_ID`, `LYZR_STORY_AGENT_ID`.
 - In each Lyzr agent's system prompt: paste the JSON schema of its output model and the rules above; ask for **JSON only, no markdown**.
 - Parse with `IntakeResult.model_validate_json(raw)`. If parsing fails: strip code fences, retry once, then return `intent="not_an_order"` with `missing_fields=["unreadable"]`.
+
+## Starting your first task
+```cmd
+git checkout main
+git pull
+git checkout -b agents/intake
+```
+Each row below = its own branch and pull request (e.g. `agents/intake`, then the next task on a new branch).
 
 ## Day-by-day
 | Day | Task | Done when |

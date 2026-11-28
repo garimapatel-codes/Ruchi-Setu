@@ -1,6 +1,7 @@
 # Brief: WhatsApp & backend — ____________ (your name)
 
-> **How to use:** paste this file + `AGENTS.md` + `CONTRACTS.md` into your AI at the start of every chat.
+> **How to use:** paste this file + `AGENTS.md` + `CONTRACTS.md` + `docs/GIT_WORKFLOW.md` into your AI at the start of every chat.
+> First time? Do **Part A** of `docs/GIT_WORKFLOW.md` (one-time setup). For every task, follow **Part B** (new branch → test → commit → push → pull request).
 
 ## Who I am and what I own
 I am on team GulabJamun, building **Ruchi-Setu** (WhatsApp assistant for home food makers).
@@ -33,6 +34,14 @@ I never edit agents, orchestrator, tools, labels or the shared models. I call th
    - `POST /api/seller/certificate` uses `UploadFile` (python-multipart).
    - Allow CORS from `http://localhost:5173` (Vite dev server).
    - `GET /p/{batch_no}` → simple HTML page: product, ingredients, maker, FSSAI number, batch dates, story note.
+
+## Starting your first task
+```cmd
+git checkout main
+git pull
+git checkout -b whatsapp/echo-bot
+```
+Each row below = its own branch and pull request (e.g. `whatsapp/echo-bot`, then the next task on a new branch).
 
 ## Day-by-day
 | Day | Task | Done when |

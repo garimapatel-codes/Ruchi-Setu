@@ -5,7 +5,9 @@ Tech4Bharat · GAVS Hackathon 2026 · PS 6.3 · Team GulabJamun.
 
 **Before writing any code, read [AGENTS.md](AGENTS.md) and [CONTRACTS.md](CONTRACTS.md).**
 
-**Your brief** (paste it + AGENTS.md + CONTRACTS.md into your AI at the start of every chat):
+**New here?** Follow [docs/GIT_WORKFLOW.md](docs/GIT_WORKFLOW.md) Part A (setup), then Part B for every task.
+
+**Your brief** (paste it + AGENTS.md + CONTRACTS.md + GIT_WORKFLOW.md into your AI at the start of every chat):
 [AI & agents](docs/briefs/1-ai-agents.md) · [WhatsApp & backend](docs/briefs/2-whatsapp-backend.md) · [Data & tools](docs/briefs/3-data-tools.md) · [Labels & website](docs/briefs/4-labels-website.md)
 
 ## Team and ownership

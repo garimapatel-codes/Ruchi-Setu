@@ -1,6 +1,7 @@
 # Brief: Labels & website — ____________ (your name)
 
-> **How to use:** paste this file + `AGENTS.md` + `CONTRACTS.md` into your AI at the start of every chat.
+> **How to use:** paste this file + `AGENTS.md` + `CONTRACTS.md` + `docs/GIT_WORKFLOW.md` into your AI at the start of every chat.
+> First time? Do **Part A** of `docs/GIT_WORKFLOW.md` (one-time setup). For every task, follow **Part B** (new branch → test → commit → push → pull request).
 
 ## Who I am and what I own
 I am on team GulabJamun, building **Ruchi-Setu** (WhatsApp assistant for home food makers).
@@ -41,6 +42,14 @@ Pages (CONTRACTS.md §8):
 3. **Stock** — batches oldest first: batch no., product, pack, jars left, best-before (orange if < 15 days). "Add batch" form.
 4. **Orders** — sorted by delivery date, status colour chips. Each order shows its items, sale price vs MRP, and links to label PDFs. Buttons: Confirm, Approve. "New order" form (fields, or a free-text box that goes through the AI).
 5. **Batch lookup** — type a batch number → product, dates, and which orders/buyers got it (traceability).
+
+## Starting your first task
+```cmd
+git checkout main
+git pull
+git checkout -b labels/pdf
+```
+Each row below = its own branch and pull request (e.g. `labels/pdf`, then the next task on a new branch).
 
 ## Day-by-day
 | Day | Task | Done when |

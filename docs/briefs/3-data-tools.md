@@ -1,6 +1,7 @@
 # Brief: Data & tools — ____________ (your name)
 
-> **How to use:** paste this file + `AGENTS.md` + `CONTRACTS.md` into your AI at the start of every chat.
+> **How to use:** paste this file + `AGENTS.md` + `CONTRACTS.md` + `docs/GIT_WORKFLOW.md` into your AI at the start of every chat.
+> First time? Do **Part A** of `docs/GIT_WORKFLOW.md` (one-time setup). For every task, follow **Part B** (new branch → test → commit → push → pull request).
 
 ## Who I am and what I own
 I am on team GulabJamun, building **Ruchi-Setu** (WhatsApp assistant for home food makers).
@@ -48,6 +49,14 @@ All functions take ids, read/write SQLite via `get_conn()`, and return models fr
    - Save to `products.nutrition_json`, keep `nutrition_is_estimate = 1`.
    - **Fill `data/nutrition_reference.json` from IFCT 2017 (NIN)** — never use AI-generated numbers. If a key is missing, raise an error listing it.
 8. **`seed.py`** — keep demo data working for everyone; add a second seller with an **expired** FSSAI for the demo.
+
+## Starting your first task
+```cmd
+git checkout main
+git pull
+git checkout -b tools/fifo-reserve
+```
+Each row below = its own branch and pull request (e.g. `tools/fifo-reserve`, then the next task on a new branch).
 
 ## Day-by-day
 | Day | Task | Done when |

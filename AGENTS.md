@@ -72,14 +72,16 @@ Write your name next to your role in README.md.
 - No print debugging left in merged code; use `logging`.
 
 ## Git workflow
-- `main` is always runnable. Never push straight to `main`.
-- Branch name: `<area>/<short-thing>` e.g. `tools/fifo-reserve`, `whatsapp/webhook`.
-- Before opening a PR: `ruff format . && ruff check . && pytest` must pass.
-- PR description: what changed, how to test it, which contract it uses.
+**Follow [docs/GIT_WORKFLOW.md](docs/GIT_WORKFLOW.md) step by step** — new branch, test, commit, push, pull request, merge.
+Short version:
+- `main` is protected. Never commit or push to it directly.
+- `git checkout main` → `git pull` → `git checkout -b <area>/<task>` → code → test → commit → `git push -u origin <area>/<task>` → open PR.
+- Before every push (from `backend/`): `ruff format .` then `ruff check .` then `pytest`. All must pass.
+- AI assistants must never suggest `git push --force`, `git reset --hard`, or editing another person's folder.
 
 ## Prompt to give any AI before asking it to code
 ```
-You are helping build Ruchi-Setu. Follow AGENTS.md and CONTRACTS.md exactly.
+You are helping build Ruchi-Setu. Follow AGENTS.md, CONTRACTS.md and docs/GIT_WORKFLOW.md exactly.
 I own the folder: <your folder>. Only write code inside it.
 Use only the models in backend/app/models.py and the functions listed in CONTRACTS.md.
 Do not add libraries outside the allowed list. Do not change contracts.
