@@ -1,0 +1,42 @@
+{
+  "name": "Lemon Pickle",
+  "veg": true,
+  "ingredients": [
+    {
+      "name": "lemon",
+      "qty_per_batch": 4,
+      "unit": "kg",
+      "cost_per_unit_paise": 8000,
+      "nutrition_key": "lemon"
+    },
+    {
+      "name": "salt",
+      "qty_per_batch": 0.6,
+      "unit": "kg",
+      "cost_per_unit_paise": 2500,
+      "nutrition_key": "salt"
+    },
+    {
+      "name": "turmeric",
+      "qty_per_batch": 0.05,
+      "unit": "kg",
+      "cost_per_unit_paise": 30000,
+      "nutrition_key": "turmeric"
+    }
+  ],
+  "allergens": [],
+  "pack_sizes": [
+    {
+      "label": "200 g jar",
+      "net_qty_g": 200,
+      "mrp_paise": 11000,
+      "units_per_batch": 25
+    }
+  ],
+  "shelf_life_days": null,
+  "storage_instructions": "Store in a cool, dry place.",
+  "missing_fields": [
+    "shelf_life_days"
+  ],
+  "batch_yield_g": 5000
+}

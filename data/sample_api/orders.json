@@ -1,0 +1,48 @@
+[
+  {
+    "id": 1,
+    "seller_id": 1,
+    "buyer_id": 1,
+    "channel": "whatsapp",
+    "delivery_date": "2026-11-27",
+    "status": "label_pending",
+    "created_at": "2026-11-26T10:00:00",
+    "items": [
+      {
+        "id": 1,
+        "order_id": 1,
+        "product_id": 1,
+        "pack_size_id": 1,
+        "quantity": 24,
+        "sale_price_paise": 12000
+      },
+      {
+        "id": 2,
+        "order_id": 1,
+        "product_id": 2,
+        "pack_size_id": 3,
+        "quantity": 10,
+        "sale_price_paise": 8500
+      }
+    ]
+  },
+  {
+    "id": 2,
+    "seller_id": 1,
+    "buyer_id": 2,
+    "channel": "web",
+    "delivery_date": "2026-11-29",
+    "status": "short",
+    "created_at": "2026-11-26T11:30:00",
+    "items": [
+      {
+        "id": 3,
+        "order_id": 2,
+        "product_id": 2,
+        "pack_size_id": 3,
+        "quantity": 15,
+        "sale_price_paise": 9000
+      }
+    ]
+  }
+]

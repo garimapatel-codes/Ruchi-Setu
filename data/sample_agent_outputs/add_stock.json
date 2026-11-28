@@ -1,0 +1,1 @@
+{"intent": "add_stock", "items": [], "stock": {"product_id": 1, "product_name_raw": "mango", "pack_size_label": "200 g jar", "quantity": 30, "made_on": "2026-11-26"}, "missing_fields": [], "confidence": 0.95}

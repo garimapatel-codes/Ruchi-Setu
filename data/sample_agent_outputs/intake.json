@@ -1,0 +1,14 @@
+{
+  "intent": "new_order",
+  "items": [
+    {"product_id": 1, "product_name_raw": "mango pickle", "pack_size_label": "200 g jar", "quantity": 24, "sale_price_paise": null},
+    {"product_id": 2, "product_name_raw": "chakli", "pack_size_label": "250 g pack", "quantity": 10, "sale_price_paise": 8500}
+  ],
+  "stock": null,
+  "buyer_name": "Ramesh Stores",
+  "buyer_phone": "919900000002",
+  "delivery_date": "2026-11-27",
+  "notes": null,
+  "missing_fields": [],
+  "confidence": 0.9
+}

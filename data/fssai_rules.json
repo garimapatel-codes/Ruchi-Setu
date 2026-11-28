@@ -1,0 +1,24 @@
+{
+  "_note": "Check these against fssai.gov.in / foscos.fssai.gov.in before the demo. Owner: Data & tools.",
+  "number_length": 14,
+  "registration_by_turnover_paise": [
+    {"type": "basic_registration", "max_paise": 120000000, "label": "Basic Registration (turnover up to Rs 12 lakh)"},
+    {"type": "state_licence", "max_paise": 2000000000, "label": "State Licence (Rs 12 lakh to Rs 20 crore)"},
+    {"type": "central_licence", "max_paise": null, "label": "Central Licence (above Rs 20 crore)"}
+  ],
+  "expiry_warning_days": 60,
+  "links": {
+    "apply_or_renew": "https://foscos.fssai.gov.in",
+    "pmfme_help": "https://pmfme.mofpi.gov.in"
+  },
+  "label_fields": [
+    "product_name", "ingredients_desc_by_weight", "allergens", "veg_nonveg_symbol",
+    "nutrition_per_100g", "maker_name_address", "fssai_logo_and_number", "net_quantity",
+    "mrp_incl_all_taxes", "batch_no", "date_of_manufacture_or_packing", "best_before",
+    "storage_instructions", "customer_care"
+  ],
+  "nutrition_highlight": {
+    "_note": "Labelling & Display amendment notified 24 Mar 2026, in force 1 Jul 2027: show these in bold, larger type.",
+    "fields": ["total_sugars_g", "sodium_mg", "saturated_fat_g"]
+  }
+}

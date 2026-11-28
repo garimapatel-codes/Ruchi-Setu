@@ -1,0 +1,6 @@
+[
+  {"id": 1, "batch_no": "RS-MNG-261001-01", "product_id": 1, "pack_size_id": 1, "made_on": "2026-10-01", "best_before": "2027-03-30", "qty_made": 30, "qty_left": 8},
+  {"id": 2, "batch_no": "RS-MNG-261110-01", "product_id": 1, "pack_size_id": 1, "made_on": "2026-11-10", "best_before": "2027-05-09", "qty_made": 30, "qty_left": 30},
+  {"id": 3, "batch_no": "RS-MNG-261110-02", "product_id": 1, "pack_size_id": 2, "made_on": "2026-11-10", "best_before": "2027-05-09", "qty_made": 12, "qty_left": 12},
+  {"id": 4, "batch_no": "RS-CHK-261120-01", "product_id": 2, "pack_size_id": 3, "made_on": "2026-11-20", "best_before": "2027-01-04", "qty_made": 10, "qty_left": 6}
+]
