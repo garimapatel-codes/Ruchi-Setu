@@ -1,0 +1,53 @@
+@import "tailwindcss";
+
+:root {
+  font-family: Inter, system-ui, sans-serif;
+  color: #173D30;
+  background: #FFF8E9;
+  font-synthesis: none;
+  text-rendering: optimizeLegibility;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  min-width: 320px;
+  min-height: 100vh;
+}
+
+@keyframes foodFloat {
+  0%, 100% {
+    transform: translateY(0) rotate(-5deg);
+  }
+  50% {
+    transform: translateY(-14px) rotate(5deg);
+  }
+}
+
+@keyframes foodSway {
+  0%, 100% {
+    transform: rotate(-8deg);
+  }
+  50% {
+    transform: rotate(8deg);
+  }
+}
+
+.food-float {
+  animation: foodFloat 5s ease-in-out infinite;
+}
+
+.food-float-slow {
+  animation: foodFloat 7s ease-in-out infinite;
+}
+
+.food-sway {
+  animation: foodSway 4s ease-in-out infinite;
+}
+
+.food-sway-slow {
+  animation: foodSway 6s ease-in-out infinite;
+}

@@ -1,13 +1,16 @@
-# Dashboard / website (owner: Labels & dashboard)
+# React + Vite
 
-Create the app here with: `npm create vite@latest . -- --template react`
+This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
 
-Five pages (see CONTRACTS.md §8):
-1. **Setup** — seller profile, yearly turnover, FSSAI status card (✓ or what's missing + FoSCoS/PMFME links), certificate upload.
-2. **Products** — add/edit product, pack sizes with MRP, cost per jar vs MRP, nutrition per 100 g with an "estimate" badge.
-3. **Stock** — batches oldest first with best-before, add-batch form.
-4. **Orders** — sorted by delivery date, status colours, typed-order form (fields or free text), confirm/approve buttons, label PDF links.
-5. **Batch lookup** — search a batch number → which orders and buyers got it.
+Currently, two official plugins are available:
 
-Until the backend API is ready, load `../data/sample_api/*.json` (same shapes as the real API).
-Run `npx prettier --write .` before every PR.
+- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
+- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+
+## React Compiler
+
+The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+
+## Expanding the ESLint configuration
+
+If you are developing a production application, we recommend using TypeScript with type-aware lint rules enabled. Check out the [TS template](https://github.com/vitejs/vite/tree/main/packages/create-vite/template-react-ts) for information on how to integrate TypeScript and [`typescript-eslint`](https://typescript-eslint.io) in your project.
