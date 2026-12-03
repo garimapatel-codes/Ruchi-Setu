@@ -19,7 +19,7 @@ function NotFoundPage() {
 function AppRoutes() {
     return (
         <div className="relative min-h-screen isolate">
-            
+
 
             <div className="relative z-10">
                 <Routes>
