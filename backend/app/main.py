@@ -7,17 +7,35 @@ import logging
 import os
 
 from dotenv import load_dotenv
+load_dotenv()
 from fastapi import FastAPI, HTTPException, Query, Request
 from fastapi.responses import PlainTextResponse
 
 from app.api.sellers import router as sellers_router
 from app.db import init_db
 
-load_dotenv()
+from app.api import auth
+
+
 logging.basicConfig(level=logging.INFO)
 app = FastAPI(title="Ruchi-Setu")
 
+from fastapi.middleware.cors import CORSMiddleware
+
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=[
+        "http://localhost:5173",
+        "http://127.0.0.1:5173",
+    ],
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+
 app.include_router(sellers_router)
+
+app.include_router(auth.router)
 
 
 @app.on_event("startup")
