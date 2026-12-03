@@ -6,7 +6,7 @@ from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, EmailStr, Field
 
 from app.db.conn import get_conn
-from app.security import hash_password, verify_password
+from app.security import create_access_token, hash_password, verify_password
 
 router = APIRouter(prefix="/api/auth", tags=["auth"])
 
@@ -54,6 +54,7 @@ def register(data: RegisterRequest) -> dict:
         "seller_id": seller_id,
     }
 
+
 class LoginRequest(BaseModel):
     email: EmailStr
     password: str = Field(min_length=1)
@@ -74,9 +75,13 @@ def login(data: LoginRequest) -> dict:
             detail="Invalid email or password.",
         )
 
+    access_token = create_access_token(row["id"])
+
     return {
         "message": "Login successful.",
         "seller_id": row["id"],
         "name": row["name"],
         "email": row["email"],
+        "access_token": access_token,
+        "token_type": "bearer",
     }

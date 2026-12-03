@@ -7,6 +7,7 @@ import logging
 import os
 
 from dotenv import load_dotenv
+load_dotenv()
 from fastapi import FastAPI, HTTPException, Query, Request
 from fastapi.responses import PlainTextResponse
 
@@ -16,7 +17,7 @@ from app.api.sellers import router as sellers_router
 
 from app.api import auth
 
-load_dotenv()
+
 logging.basicConfig(level=logging.INFO)
 app = FastAPI(title="Ruchi-Setu")
 
