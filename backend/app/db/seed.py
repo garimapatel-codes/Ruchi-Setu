@@ -1,4 +1,3 @@
-
 """Load demo data so everyone can work without the other parts. Run: python -m app.db.seed"""
 
 import json
@@ -132,7 +131,7 @@ def seed() -> None:
             "INSERT INTO order_items VALUES (?,?,?,?,?,?)",
             [
                 (1, 1, 1, 1, 24, 12000),  # 24 x mango 200 g at MRP
-                (2, 1, 2, 3, 10, 8500),   # 10 x chakli, billed below MRP
+                (2, 1, 2, 3, 10, 8500),  # 10 x chakli, billed below MRP
                 (3, 2, 2, 3, 15, 9000),
             ],
         )
