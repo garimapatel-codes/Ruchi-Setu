@@ -32,3 +32,17 @@ def create_access_token(seller_id: int) -> str:
         "exp": now + timedelta(hours=24),
     }
     return jwt.encode(payload, secret, algorithm="HS256")
+
+def verify_access_token(token: str) -> int:
+    """Verify a seller's JWT and return their seller ID."""
+    secret = os.getenv("JWT_SECRET")
+    if not secret:
+        raise RuntimeError("JWT_SECRET is not configured.")
+
+    try:
+        payload = jwt.decode(token, secret, algorithms=["HS256"])
+        seller_id = int(payload["sub"])
+    except (jwt.InvalidTokenError, KeyError, TypeError, ValueError) as exc:
+        raise ValueError("Invalid or expired access token.") from exc
+
+    return seller_id
