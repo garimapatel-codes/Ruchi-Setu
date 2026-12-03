@@ -1,8 +1,8 @@
 """Seller API routes."""
 
-import sqlite3
 import hashlib
 import secrets
+import sqlite3
 
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel

@@ -10,9 +10,8 @@ from dotenv import load_dotenv
 from fastapi import FastAPI, HTTPException, Query, Request
 from fastapi.responses import PlainTextResponse
 
-from app.db import init_db
-
 from app.api.sellers import router as sellers_router
+from app.db import init_db
 
 load_dotenv()
 logging.basicConfig(level=logging.INFO)
