@@ -14,11 +14,15 @@ from app.db import init_db
 
 from app.api.sellers import router as sellers_router
 
+from app.api import auth
+
 load_dotenv()
 logging.basicConfig(level=logging.INFO)
 app = FastAPI(title="Ruchi-Setu")
 
 app.include_router(sellers_router)
+
+app.include_router(auth.router)
 
 
 @app.on_event("startup")
