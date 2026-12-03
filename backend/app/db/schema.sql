@@ -4,19 +4,24 @@
 
 PRAGMA foreign_keys = ON;
 
+
 CREATE TABLE IF NOT EXISTS sellers (
     id                     INTEGER PRIMARY KEY,
     name                   TEXT NOT NULL,
     phone                  TEXT NOT NULL UNIQUE,
     address                TEXT NOT NULL,
+    email                  TEXT NOT NULL UNIQUE,
+    password_hash          TEXT NOT NULL,
+    business_name          TEXT NOT NULL,
     annual_turnover_paise  INTEGER,
     fssai_number           TEXT,
     fssai_type             TEXT NOT NULL DEFAULT 'unknown',
     fssai_valid_until      TEXT,
     fssai_verified         INTEGER NOT NULL DEFAULT 0,
-    certificate_path       TEXT,                    -- uploaded photo
+    certificate_path       TEXT,
     customer_care          TEXT
 );
+
 
 CREATE TABLE IF NOT EXISTS products (
     id                     INTEGER PRIMARY KEY,
