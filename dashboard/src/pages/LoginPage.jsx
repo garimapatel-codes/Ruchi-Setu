@@ -1,7 +1,10 @@
+
 import { useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 
 function LoginPage() {
+  const navigate = useNavigate();
+
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [message, setMessage] = useState('');
@@ -35,8 +38,11 @@ function LoginPage() {
         return;
       }
 
+      // Save the login token
       localStorage.setItem('access_token', data.access_token);
-      setMessage('Login successful!');
+
+      // Redirect to seller dashboard
+      navigate('/seller');
     } catch {
       setMessage('Could not connect to the backend. Make sure it is running.');
     } finally {
