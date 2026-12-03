@@ -1,3 +1,4 @@
+
 """Load demo data so everyone can work without the other parts. Run: python -m app.db.seed"""
 
 import json
@@ -22,6 +23,7 @@ ING_MANGO = [
     },
     {"name": "mustard seeds", "qty_per_batch": 0.25, "unit": "kg", "cost_per_unit_paise": 12000},
 ]
+
 ING_CHAKLI = [
     {"name": "rice flour", "qty_per_batch": 2, "unit": "kg", "cost_per_unit_paise": 6000},
     {"name": "urad dal flour", "qty_per_batch": 0.5, "unit": "kg", "cost_per_unit_paise": 14000},
@@ -33,6 +35,7 @@ ING_CHAKLI = [
 def seed() -> None:
     """Wipe and insert one seller, two products, a few batches, buyers and orders."""
     init_db()
+
     with get_conn() as c:
         for t in [
             "messages",
@@ -48,28 +51,57 @@ def seed() -> None:
             "sellers",
         ]:
             c.execute(f"DELETE FROM {t}")
+
+        # Insert demo seller with all 14 columns
         c.execute(
-            "INSERT INTO sellers VALUES (1,'Lakshmi Home Foods','919900000001',"
-            "'12, 3rd Cross, Hubballi, Karnataka 580020',80000000,'21226999000123',"
-            "'basic_registration','2028-03-31',1,NULL,'919900000001')"
+            """
+            INSERT INTO sellers (
+                id, name, phone, address, email, password_hash,
+                business_name, annual_turnover_paise, fssai_number,
+                fssai_type, fssai_valid_until, fssai_verified,
+                certificate_path, customer_care
+            )
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            """,
+            (
+                1,
+                "Lakshmi Home Foods",
+                "919900000001",
+                "12, 3rd Cross, Hubballi, Karnataka 580020",
+                "lakshmi@example.com",
+                "DEMO_ONLY_NOT_A_REAL_PASSWORD_HASH",
+                "Lakshmi Home Foods",
+                80000000,
+                "21226999000123",
+                "basic_registration",
+                "2028-03-31",
+                1,
+                None,
+                "919900000001",
+            ),
         )
+
         c.execute(
             "INSERT INTO products VALUES (1,1,'MNG','Mango Pickle',1,?,?,1,"
             "'Store in a cool, dry place. Use a dry spoon.',180,7000,NULL,1,1,NULL)",
             (json.dumps(ING_MANGO), json.dumps(["mustard"])),
         )
+
         c.execute(
             "INSERT INTO products VALUES (2,1,'CHK','Rice Chakli',1,?,?,1,"
             "'Keep in an airtight container.',45,2500,NULL,1,1,NULL)",
             (json.dumps(ING_CHAKLI), json.dumps(["sesame"])),
         )
+
         c.execute("INSERT INTO pack_sizes VALUES (1,1,'200 g jar',200,12000,30)")
         c.execute("INSERT INTO pack_sizes VALUES (2,1,'500 g jar',500,26000,12)")
         c.execute("INSERT INTO pack_sizes VALUES (3,2,'250 g pack',250,9000,10)")
+
         c.executemany(
             "INSERT INTO cost_settings VALUES (?,?,?,?,20)",
             [(1, 1500, 300, 800), (2, 2200, 600, 1500), (3, 600, 400, 1000)],
         )
+
         c.executemany(
             "INSERT INTO batches VALUES (?,?,?,?,?,?,?,?)",
             [
@@ -79,10 +111,15 @@ def seed() -> None:
                 (4, "RS-CHK-261120-01", 2, 3, "2026-11-20", "2027-01-04", 10, 6),
             ],
         )
+
         c.executemany(
             "INSERT INTO buyers VALUES (?,?,?,?)",
-            [(1, 1, "Ramesh Stores", "919900000002"), (2, 1, "Kirana Mart", "919900000003")],
+            [
+                (1, 1, "Ramesh Stores", "919900000002"),
+                (2, 1, "Kirana Mart", "919900000003"),
+            ],
         )
+
         c.executemany(
             "INSERT INTO orders VALUES (?,?,?,?,?,?,?)",
             [
@@ -90,14 +127,16 @@ def seed() -> None:
                 (2, 1, 2, "web", "2026-11-29", "awaiting_confirm", "2026-11-26T11:30:00"),
             ],
         )
+
         c.executemany(
             "INSERT INTO order_items VALUES (?,?,?,?,?,?)",
             [
                 (1, 1, 1, 1, 24, 12000),  # 24 x mango 200 g at MRP
-                (2, 1, 2, 3, 10, 8500),  # 10 x chakli, billed below MRP (MRP stays 9000)
+                (2, 1, 2, 3, 10, 8500),   # 10 x chakli, billed below MRP
                 (3, 2, 2, 3, 15, 9000),
             ],
         )
+
     print("Seeded demo data.")
 
 
