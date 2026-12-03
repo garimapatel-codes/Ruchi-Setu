@@ -1,44 +1,37 @@
 
-import { Link } from 'react-router-dom';
+import SellerLayout from "../components/SellerLayout";
 
 function StockPage() {
   const batches = [
     {
-      batchNo: 'RS-MP-261201-01',
-      product: 'Mango Pickle',
-      madeOn: '01 Dec 2026',
-      bestBefore: '01 Jun 2027',
+      batchNo: "RS-MP-261201-01",
+      product: "Mango Pickle",
+      madeOn: "01 Dec 2026",
+      bestBefore: "01 Jun 2027",
       jars: 25,
     },
     {
-      batchNo: 'RS-LP-261125-01',
-      product: 'Lemon Pickle',
-      madeOn: '25 Nov 2026',
-      bestBefore: '25 May 2027',
+      batchNo: "RS-LP-261125-01",
+      product: "Lemon Pickle",
+      madeOn: "25 Nov 2026",
+      bestBefore: "25 May 2027",
       jars: 12,
     },
     {
-      batchNo: 'RS-GP-261110-01',
-      product: 'Garlic Pickle',
-      madeOn: '10 Nov 2026',
-      bestBefore: '10 Feb 2027',
+      batchNo: "RS-GP-261110-01",
+      product: "Garlic Pickle",
+      madeOn: "10 Nov 2026",
+      bestBefore: "10 Feb 2027",
       jars: 5,
     },
   ];
 
   return (
-    <div className="min-h-screen bg-[#FFF8E9] p-5 md:p-10">
+    <SellerLayout>
       <div className="mx-auto max-w-6xl">
 
-        <Link
-          to="/seller"
-          className="text-sm font-medium text-[#245C43] hover:underline"
-        >
-          ← Back to Dashboard
-        </Link>
-
         {/* Header */}
-        <div className="mt-6 flex flex-wrap items-center justify-between gap-4">
+        <div className="flex flex-wrap items-center justify-between gap-4">
           <div>
             <p className="text-sm font-semibold text-[#D96B32]">
               SELLER WORKSPACE
@@ -65,23 +58,17 @@ function StockPage() {
         <div className="mt-8 grid gap-4 sm:grid-cols-3">
           <div className="rounded-xl border border-[#EAE4D8] bg-white p-5">
             <p className="text-sm text-gray-500">Total Batches</p>
-            <h2 className="mt-2 text-3xl font-bold text-[#173D30]">
-              3
-            </h2>
+            <h2 className="mt-2 text-3xl font-bold text-[#173D30]">3</h2>
           </div>
 
           <div className="rounded-xl border border-[#EAE4D8] bg-white p-5">
             <p className="text-sm text-gray-500">Available Jars</p>
-            <h2 className="mt-2 text-3xl font-bold text-[#173D30]">
-              42
-            </h2>
+            <h2 className="mt-2 text-3xl font-bold text-[#173D30]">42</h2>
           </div>
 
           <div className="rounded-xl border border-[#EAE4D8] bg-white p-5">
             <p className="text-sm text-gray-500">Low Stock Batches</p>
-            <h2 className="mt-2 text-3xl font-bold text-[#D96B32]">
-              1
-            </h2>
+            <h2 className="mt-2 text-3xl font-bold text-[#D96B32]">1</h2>
           </div>
         </div>
 
@@ -129,8 +116,8 @@ function StockPage() {
                       <span
                         className={`rounded-full px-3 py-1 text-xs font-semibold ${
                           batch.jars < 10
-                            ? 'bg-orange-100 text-orange-700'
-                            : 'bg-green-100 text-green-700'
+                            ? "bg-orange-100 text-orange-700"
+                            : "bg-green-100 text-green-700"
                         }`}
                       >
                         {batch.jars} jars
@@ -144,7 +131,7 @@ function StockPage() {
         </section>
 
       </div>
-    </div>
+    </SellerLayout>
   );
 }
 

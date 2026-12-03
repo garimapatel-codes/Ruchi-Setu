@@ -1,66 +1,59 @@
 
-import { Link } from 'react-router-dom';
+import SellerLayout from "../components/SellerLayout";
 
 function OrdersPage() {
   const orders = [
     {
-      id: 'RS1024',
-      customer: 'Ananya Sharma',
-      phone: '9876543210',
-      items: 'Mango Pickle × 2, Lemon Pickle × 1',
-      date: '04 Dec 2026',
+      id: "RS1024",
+      customer: "Ananya Sharma",
+      phone: "9876543210",
+      items: "Mango Pickle × 2, Lemon Pickle × 1",
+      date: "04 Dec 2026",
       amount: 450,
-      status: 'Pending',
+      status: "Pending",
     },
     {
-      id: 'RS1023',
-      customer: 'Rahul Mehta',
-      phone: '9876543211',
-      items: 'Lemon Pickle × 2',
-      date: '03 Dec 2026',
+      id: "RS1023",
+      customer: "Rahul Mehta",
+      phone: "9876543211",
+      items: "Lemon Pickle × 2",
+      date: "03 Dec 2026",
       amount: 320,
-      status: 'Confirmed',
+      status: "Confirmed",
     },
     {
-      id: 'RS1022',
-      customer: 'Priya Nair',
-      phone: '9876543212',
-      items: 'Mixed Vegetable Pickle × 1',
-      date: '02 Dec 2026',
+      id: "RS1022",
+      customer: "Priya Nair",
+      phone: "9876543212",
+      items: "Mixed Vegetable Pickle × 1",
+      date: "02 Dec 2026",
       amount: 180,
-      status: 'Delivered',
+      status: "Delivered",
     },
     {
-      id: 'RS1021',
-      customer: 'Arjun Rao',
-      phone: '9876543213',
-      items: 'Garlic Pickle × 2',
-      date: '01 Dec 2026',
+      id: "RS1021",
+      customer: "Arjun Rao",
+      phone: "9876543213",
+      items: "Garlic Pickle × 2",
+      date: "01 Dec 2026",
       amount: 240,
-      status: 'Cancelled',
+      status: "Cancelled",
     },
   ];
 
   const statusStyle = {
-    Pending: 'bg-orange-100 text-orange-700',
-    Confirmed: 'bg-blue-100 text-blue-700',
-    Delivered: 'bg-green-100 text-green-700',
-    Cancelled: 'bg-red-100 text-red-700',
+    Pending: "bg-orange-100 text-orange-700",
+    Confirmed: "bg-blue-100 text-blue-700",
+    Delivered: "bg-green-100 text-green-700",
+    Cancelled: "bg-red-100 text-red-700",
   };
 
   return (
-    <div className="min-h-screen bg-[#FFF8E9] p-5 md:p-10">
+    <SellerLayout>
       <div className="mx-auto max-w-6xl">
 
-        <Link
-          to="/seller"
-          className="text-sm font-medium text-[#245C43] hover:underline"
-        >
-          ← Back to Dashboard
-        </Link>
-
         {/* Header */}
-        <div className="mt-6">
+        <div>
           <p className="text-sm font-semibold text-[#D96B32]">
             SELLER WORKSPACE
           </p>
@@ -100,14 +93,12 @@ function OrdersPage() {
 
         {/* Orders Table */}
         <section className="mt-8 rounded-xl border border-[#EAE4D8] bg-white p-5 shadow-sm">
-
           <h2 className="text-lg font-bold text-[#173D30]">
             All Orders
           </h2>
 
           <div className="mt-5 overflow-x-auto">
             <table className="w-full min-w-[850px] text-left text-sm">
-
               <thead>
                 <tr className="border-b border-[#EAE4D8] text-gray-500">
                   <th className="pb-3 font-medium">Order ID</th>
@@ -160,13 +151,12 @@ function OrdersPage() {
                   </tr>
                 ))}
               </tbody>
-
             </table>
           </div>
         </section>
 
       </div>
-    </div>
+    </SellerLayout>
   );
 }
 

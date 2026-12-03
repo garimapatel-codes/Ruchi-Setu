@@ -1,19 +1,12 @@
 
-import { Link } from 'react-router-dom';
+import SellerLayout from "../components/SellerLayout";
 
 function SellerProfilePage() {
   return (
-    <div className="min-h-screen bg-[#FFF8E9] p-5 md:p-10">
+    <SellerLayout>
       <div className="mx-auto max-w-4xl">
 
-        <Link
-          to="/seller"
-          className="text-sm font-medium text-[#245C43] hover:underline"
-        >
-          ← Back to Dashboard
-        </Link>
-
-        <div className="mt-6">
+        <div>
           <p className="text-sm font-semibold text-[#D96B32]">
             SELLER SETTINGS
           </p>
@@ -137,7 +130,7 @@ function SellerProfilePage() {
         </div>
 
       </div>
-    </div>
+    </SellerLayout>
   );
 }
 

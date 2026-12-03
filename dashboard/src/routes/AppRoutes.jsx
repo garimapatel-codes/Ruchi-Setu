@@ -9,6 +9,7 @@ import SellerProfilePage from "../pages/SellerProfilePage";
 import ProductsPage from "../pages/ProductsPage";
 import StockPage from "../pages/StockPage";
 import OrdersPage from "../pages/OrdersPage";
+import BatchLookupPage from "../pages/BatchLookupPage";
 
 
 
@@ -32,6 +33,7 @@ function AppRoutes() {
                     <Route path="/seller/stock" element={<StockPage />} />
                     <Route path="/seller/orders" element={<OrdersPage />} />
                     <Route path="*" element={<NotFoundPage />} />
+                    <Route path="/batch/:batchNo" element={<BatchLookupPage />} />
                 </Routes>
             </div>
         </div>

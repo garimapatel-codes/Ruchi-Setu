@@ -1,50 +1,43 @@
 
-import { Link } from 'react-router-dom';
+import SellerLayout from "../components/SellerLayout";
 
 function ProductsPage() {
   const products = [
     {
       id: 1,
-      name: 'Homemade Mango Pickle',
-      category: 'Pickles',
-      packSize: '250 g',
+      name: "Homemade Mango Pickle",
+      category: "Pickles",
+      packSize: "250 g",
       cost: 95,
       mrp: 150,
-      status: 'Profitable',
+      status: "Profitable",
     },
     {
       id: 2,
-      name: 'Lemon Pickle',
-      category: 'Pickles',
-      packSize: '250 g',
+      name: "Lemon Pickle",
+      category: "Pickles",
+      packSize: "250 g",
       cost: 110,
       mrp: 160,
-      status: 'Profitable',
+      status: "Profitable",
     },
     {
       id: 3,
-      name: 'Garlic Pickle',
-      category: 'Pickles',
-      packSize: '200 g',
+      name: "Garlic Pickle",
+      category: "Pickles",
+      packSize: "200 g",
       cost: 140,
       mrp: 120,
-      status: 'Loss Alert',
+      status: "Loss Alert",
     },
   ];
 
   return (
-    <div className="min-h-screen bg-[#FFF8E9] p-5 md:p-10">
+    <SellerLayout>
       <div className="mx-auto max-w-6xl">
 
-        <Link
-          to="/seller"
-          className="text-sm font-medium text-[#245C43] hover:underline"
-        >
-          ← Back to Dashboard
-        </Link>
-
         {/* Header */}
-        <div className="mt-6 flex flex-wrap items-center justify-between gap-4">
+        <div className="flex flex-wrap items-center justify-between gap-4">
           <div>
             <p className="text-sm font-semibold text-[#D96B32]">
               SELLER WORKSPACE
@@ -69,23 +62,17 @@ function ProductsPage() {
         <div className="mt-8 grid gap-4 sm:grid-cols-3">
           <div className="rounded-xl border border-[#EAE4D8] bg-white p-5">
             <p className="text-sm text-gray-500">Total Products</p>
-            <h2 className="mt-2 text-3xl font-bold text-[#173D30]">
-              3
-            </h2>
+            <h2 className="mt-2 text-3xl font-bold text-[#173D30]">3</h2>
           </div>
 
           <div className="rounded-xl border border-[#EAE4D8] bg-white p-5">
             <p className="text-sm text-gray-500">Profitable Products</p>
-            <h2 className="mt-2 text-3xl font-bold text-green-700">
-              2
-            </h2>
+            <h2 className="mt-2 text-3xl font-bold text-green-700">2</h2>
           </div>
 
           <div className="rounded-xl border border-[#EAE4D8] bg-white p-5">
             <p className="text-sm text-gray-500">Products Needing Attention</p>
-            <h2 className="mt-2 text-3xl font-bold text-[#D96B32]">
-              1
-            </h2>
+            <h2 className="mt-2 text-3xl font-bold text-[#D96B32]">1</h2>
           </div>
         </div>
 
@@ -137,9 +124,9 @@ function ProductsPage() {
                     <td className="py-4">
                       <span
                         className={`rounded-full px-3 py-1 text-xs font-semibold ${
-                          product.status === 'Profitable'
-                            ? 'bg-green-100 text-green-700'
-                            : 'bg-red-100 text-red-700'
+                          product.status === "Profitable"
+                            ? "bg-green-100 text-green-700"
+                            : "bg-red-100 text-red-700"
                         }`}
                       >
                         {product.status}
@@ -153,7 +140,7 @@ function ProductsPage() {
         </section>
 
       </div>
-    </div>
+    </SellerLayout>
   );
 }
 
