@@ -13,9 +13,9 @@ WhatsApp assistant that helps home food makers sell beyond their town: proper FS
 | Role | Person | Folder |
 |---|---|---|
 | AI & agents (+ team lead) | Garima Patel | `backend/app/agents/`, `backend/app/orchestrator/` |
-| WhatsApp & backend | _name_ | `backend/app/whatsapp/`, `backend/app/main.py`, `backend/app/api/` |
-| Data & tools | _name_ | `backend/app/db/`, `backend/app/tools/` |
-| Labels & dashboard | _name_ | `backend/app/labels/`, `dashboard/` |
+| WhatsApp & backend | Abdul Razaq Ramdurg | `backend/app/whatsapp/`, `backend/app/main.py`, `backend/app/api/` |
+| Data & tools | Ramya N Kudalkar | `backend/app/db/`, `backend/app/tools/` |
+| Labels & dashboard | Padmavati | `backend/app/labels/`, `dashboard/` |
 | Shared contracts (lead only) | Garima Patel | `models.py`, `CONTRACTS.md`, `AGENTS.md` |
 
 ## Run it
