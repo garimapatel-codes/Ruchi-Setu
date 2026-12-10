@@ -1,3 +1,4 @@
+
 """Shared data contracts for Ruchi-Setu.
 
 TEAM LEAD ONLY edits this file. Everyone else imports from it.
@@ -23,20 +24,20 @@ class FssaiType(StrEnum):
 
 
 class OrderStatus(StrEnum):
-    awaiting_buyer_phone = "awaiting_buyer_phone"  # we need the buyer's WhatsApp number
-    awaiting_confirm = "awaiting_confirm"  # we asked "24 jars, Friday?"
-    short = "short"  # not enough stock, shortfall plan + delay draft sent
-    label_pending = "label_pending"  # labels made, waiting for APPROVE
-    approved = "approved"  # seller approved, buyer notified
+    awaiting_buyer_phone = "awaiting_buyer_phone"
+    awaiting_confirm = "awaiting_confirm"
+    short = "short"
+    label_pending = "label_pending"
+    approved = "approved"
     delivered = "delivered"
     cancelled = "cancelled"
 
 
 class InboundKind(StrEnum):
     text = "text"
-    audio = "audio"  # phase 2 (voice)
-    image = "image"  # FSSAI certificate photo
-    contacts = "contacts"  # a forwarded WhatsApp contact card
+    audio = "audio"
+    image = "image"
+    contacts = "contacts"
     button = "button"
 
 
@@ -52,45 +53,45 @@ class Channel(StrEnum):
 
 
 class IntakeIntent(StrEnum):
-    new_order = "new_order"  # "Ramesh wants 24 mango 200g by Friday"
-    add_stock = "add_stock"  # "made 30 jars mango 200g today"
+    new_order = "new_order"
+    add_stock = "add_stock"
     not_an_order = "not_an_order"
 
 
 # ---------------------------------------------------------------------------
-# WhatsApp / web layer  <->  orchestrator
+# WhatsApp / web layer <-> orchestrator
 # ---------------------------------------------------------------------------
 
 
 class InboundMessage(BaseModel):
-    """One message from a seller, already parsed (WhatsApp webhook or website form)."""
+    """One message from a seller, already parsed."""
 
     phone: str
     channel: Channel = Channel.whatsapp
     kind: InboundKind
-    text: str | None = None  # for audio (phase 2): the Whisper transcript
-    media_id: str | None = None  # image / audio
-    contact_name: str | None = None  # for kind=contacts
-    contact_phone: str | None = None  # for kind=contacts
-    button_payload: str | None = None  # "<ACTION>:<id>", e.g. "YES:42"
+    text: str | None = None
+    media_id: str | None = None
+    contact_name: str | None = None
+    contact_phone: str | None = None
+    button_payload: str | None = None
     received_at: str
 
 
 class Button(BaseModel):
-    id: str  # becomes button_payload when tapped
-    title: str  # max 20 characters (WhatsApp limit)
+    id: str
+    title: str
 
 
 class OutboundMessage(BaseModel):
-    """One message we want to send. The WhatsApp layer turns this into an API call."""
+    """One message we want to send."""
 
     to: str
     kind: OutboundKind
     text: str | None = None
-    buttons: list[Button] = Field(default_factory=list)  # max 3 (WhatsApp limit)
+    buttons: list[Button] = Field(default_factory=list)
     document_path: str | None = None
     caption: str | None = None
-    is_business_initiated: bool = False  # True for buyer messages (needs a template in prod)
+    is_business_initiated: bool = False
 
 
 # ---------------------------------------------------------------------------
@@ -99,19 +100,17 @@ class OutboundMessage(BaseModel):
 
 
 class ProductRef(BaseModel):
-    """Small product summary passed to the intake agent so it can match names."""
-
     product_id: int
     name: str
-    pack_sizes: list[str]  # labels, e.g. ["200 g jar", "500 g jar"]
+    pack_sizes: list[str]
 
 
 class IntakeItem(BaseModel):
     product_id: int | None = None
-    product_name_raw: str | None = None  # what the message actually said
+    product_name_raw: str | None = None
     pack_size_label: str | None = None
     quantity: int | None = None
-    sale_price_paise: int | None = None  # only if the message names a price
+    sale_price_paise: int | None = None
 
 
 class StockIn(BaseModel):
@@ -119,17 +118,17 @@ class StockIn(BaseModel):
     product_name_raw: str | None = None
     pack_size_label: str | None = None
     quantity: int | None = None
-    made_on: str | None = None  # ISO date; "today" resolved with `today`
+    made_on: str | None = None
 
 
 class IntakeResult(BaseModel):
     """What the intake agent extracts from a seller's message."""
 
     intent: IntakeIntent
-    items: list[IntakeItem] = Field(default_factory=list)  # new_order: one or more lines
-    stock: StockIn | None = None  # add_stock
+    items: list[IntakeItem] = Field(default_factory=list)
+    stock: StockIn | None = None
     buyer_name: str | None = None
-    buyer_phone: str | None = None  # E.164 without '+', 91 prefix added if 10 digits
+    buyer_phone: str | None = None
     delivery_date: str | None = None
     notes: str | None = None
     missing_fields: list[str] = Field(default_factory=list)
@@ -139,9 +138,9 @@ class IntakeResult(BaseModel):
 class Ingredient(BaseModel):
     name: str
     qty_per_batch: float
-    unit: str  # "kg", "g", "l", "ml", "pcs"
+    unit: str
     cost_per_unit_paise: int | None = None
-    nutrition_key: str | None = None  # key in data/nutrition_reference.json
+    nutrition_key: str | None = None
 
 
 class PackSizeIn(BaseModel):
@@ -157,16 +156,16 @@ class SetupResult(BaseModel):
     name: str
     veg: bool
     ingredients: list[Ingredient]
-    allergens: list[str] = Field(default_factory=list)  # seller must confirm
+    allergens: list[str] = Field(default_factory=list)
     pack_sizes: list[PackSizeIn]
-    shelf_life_days: int | None = None  # from the seller only, never guessed
+    shelf_life_days: int | None = None
     storage_instructions: str | None = None
-    batch_yield_g: int | None = None  # finished weight of one batch, for nutrition
+    batch_yield_g: int | None = None
     missing_fields: list[str] = Field(default_factory=list)
 
 
 class CertificateRead(BaseModel):
-    """What we read from a photo of the FSSAI registration/licence certificate."""
+    """What we read from a photo of the FSSAI certificate."""
 
     fssai_number: str | None = None
     business_name: str | None = None
@@ -193,11 +192,11 @@ class Seller(BaseModel):
     name: str
     phone: str
     address: str
-    annual_turnover_paise: int | None = None  # decides which FSSAI type is needed
+    annual_turnover_paise: int | None = None
     fssai_number: str | None = None
     fssai_type: FssaiType = FssaiType.unknown
     fssai_valid_until: str | None = None
-    fssai_verified: bool = False  # true after the check in CONTRACTS.md §5
+    fssai_verified: bool = False
     customer_care: str | None = None
 
 
@@ -206,29 +205,32 @@ class PackSize(BaseModel):
     product_id: int
     label: str
     net_qty_g: int
-    mrp_paise: int | None = None  # printed on the label; never changes per order
+    mrp_paise: int | None = None
     units_per_batch: int | None = None
 
 
 class NutritionPer100g(BaseModel):
-    """FSSAI nutrition panel values per 100 g."""
+    """FSSAI nutrition panel values per 100 g.
 
-    energy_kcal: float
-    protein_g: float
-    carbohydrate_g: float
-    total_sugars_g: float
-    added_sugars_g: float
-    total_fat_g: float
-    saturated_fat_g: float
-    trans_fat_g: float
-    cholesterol_mg: float
-    sodium_mg: float
+    None means unavailable or unverified, not zero.
+    """
+
+    energy_kcal: float | None = None
+    protein_g: float | None = None
+    carbohydrate_g: float | None = None
+    total_sugars_g: float | None = None
+    added_sugars_g: float | None = None
+    total_fat_g: float | None = None
+    saturated_fat_g: float | None = None
+    trans_fat_g: float | None = None
+    cholesterol_mg: float | None = None
+    sodium_mg: float | None = None
 
 
 class Product(BaseModel):
     id: int
     seller_id: int
-    code: str  # short code used in batch numbers, e.g. "MNG"
+    code: str
     name: str
     veg: bool
     ingredients: list[Ingredient]
@@ -238,15 +240,15 @@ class Product(BaseModel):
     shelf_life_days: int | None = None
     batch_yield_g: int | None = None
     nutrition: NutritionPer100g | None = None
-    nutrition_is_estimate: bool = True  # true until a lab report replaces it
-    prices_confirmed: bool = False  # seller tapped OK on cost vs MRP
+    nutrition_is_estimate: bool = True
+    prices_confirmed: bool = False
     story: str | None = None
     pack_sizes: list[PackSize] = Field(default_factory=list)
 
 
 class Batch(BaseModel):
     id: int
-    batch_no: str  # RS-{PRODUCT_CODE}-{YYMMDD}-{NN}, e.g. RS-MNG-261126-01
+    batch_no: str
     product_id: int
     pack_size_id: int
     made_on: str
@@ -259,7 +261,7 @@ class Buyer(BaseModel):
     id: int
     seller_id: int
     name: str
-    phone: str  # required: we send the label + ingredient note here
+    phone: str
 
 
 class OrderItem(BaseModel):
@@ -268,7 +270,7 @@ class OrderItem(BaseModel):
     product_id: int
     pack_size_id: int
     quantity: int
-    sale_price_paise: int  # what she bills; defaults to MRP, may be lower, never higher
+    sale_price_paise: int
 
 
 class Order(BaseModel):
@@ -288,17 +290,17 @@ class Order(BaseModel):
 
 
 class FssaiCheck(BaseModel):
-    """Result of checking a seller's FSSAI status (setup step 00 on slide 6)."""
+    """Result of checking a seller's FSSAI status."""
 
     has_number: bool
-    format_ok: bool  # 14 digits
+    format_ok: bool
     type_held: FssaiType
-    type_needed: FssaiType  # from annual turnover, rules in data/fssai_rules.json
+    type_needed: FssaiType
     not_expired: bool
     expires_within_60_days: bool
-    ok_to_label: bool  # all of the above are fine
-    missing: list[str] = Field(default_factory=list)  # plain-language list for the seller
-    guidance: str  # what to do next (FoSCoS link, PMFME helper)
+    ok_to_label: bool
+    missing: list[str] = Field(default_factory=list)
+    guidance: str
 
 
 class Allocation(BaseModel):
@@ -310,7 +312,7 @@ class Allocation(BaseModel):
 class ItemReserve(BaseModel):
     order_item_id: int
     allocations: list[Allocation]
-    short_qty: int  # 0 means fully covered
+    short_qty: int
 
 
 class ReserveResult(BaseModel):
@@ -339,9 +341,9 @@ class ShortfallLine(BaseModel):
 class ShortfallPlan(BaseModel):
     order_id: int
     lines: list[ShortfallLine]
-    ingredients: list[IngredientNeed]  # totals across all lines
-    ready_by: str  # ISO date
-    delay_message_draft: str  # for the buyer; sent only after seller taps SEND
+    ingredients: list[IngredientNeed]
+    ready_by: str
+    delay_message_draft: str
 
 
 class CostBreakdown(BaseModel):
@@ -351,9 +353,9 @@ class CostBreakdown(BaseModel):
     fuel_paise: int
     labour_paise: int
     total_paise: int
-    suggested_min_price_paise: int  # total × (1 + margin)
+    suggested_min_price_paise: int
     mrp_paise: int | None = None
-    profit_at_mrp_paise: int | None = None  # MRP − total; negative = selling at a loss
+    profit_at_mrp_paise: int | None = None
 
 
 class LabelResult(BaseModel):

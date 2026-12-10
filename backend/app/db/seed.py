@@ -12,22 +12,65 @@ ING_MANGO = [
         "cost_per_unit_paise": 6000,
         "nutrition_key": "raw_mango",
     },
-    {"name": "mustard oil", "qty_per_batch": 1.5, "unit": "l", "cost_per_unit_paise": 18000},
-    {"name": "salt", "qty_per_batch": 0.5, "unit": "kg", "cost_per_unit_paise": 2500},
+    {
+        "name": "mustard oil",
+        "qty_per_batch": 1.5,
+        "unit": "l",
+        "cost_per_unit_paise": 18000,
+        "nutrition_key": "mustard_oil",
+    },
+    {
+        "name": "salt",
+        "qty_per_batch": 0.5,
+        "unit": "kg",
+        "cost_per_unit_paise": 2500,
+        "nutrition_key": "salt",
+    },
     {
         "name": "red chilli powder",
         "qty_per_batch": 0.25,
         "unit": "kg",
         "cost_per_unit_paise": 40000,
+        "nutrition_key": "red_chilli_powder",
     },
-    {"name": "mustard seeds", "qty_per_batch": 0.25, "unit": "kg", "cost_per_unit_paise": 12000},
+    {
+        "name": "mustard seeds",
+        "qty_per_batch": 0.25,
+        "unit": "kg",
+        "cost_per_unit_paise": 12000,
+        "nutrition_key": "mustard_seeds",
+    },
 ]
 
 ING_CHAKLI = [
-    {"name": "rice flour", "qty_per_batch": 2, "unit": "kg", "cost_per_unit_paise": 6000},
-    {"name": "urad dal flour", "qty_per_batch": 0.5, "unit": "kg", "cost_per_unit_paise": 14000},
-    {"name": "groundnut oil", "qty_per_batch": 1, "unit": "l", "cost_per_unit_paise": 20000},
-    {"name": "sesame seeds", "qty_per_batch": 0.1, "unit": "kg", "cost_per_unit_paise": 30000},
+    {
+        "name": "rice flour",
+        "qty_per_batch": 2,
+        "unit": "kg",
+        "cost_per_unit_paise": 6000,
+        "nutrition_key": "rice_flour",
+    },
+    {
+        "name": "urad dal flour",
+        "qty_per_batch": 0.5,
+        "unit": "kg",
+        "cost_per_unit_paise": 14000,
+        "nutrition_key": "urad_dal_flour",
+    },
+    {
+        "name": "groundnut oil",
+        "qty_per_batch": 1,
+        "unit": "l",
+        "cost_per_unit_paise": 20000,
+        "nutrition_key": "groundnut_oil",
+    },
+    {
+        "name": "sesame seeds",
+        "qty_per_batch": 0.1,
+        "unit": "kg",
+        "cost_per_unit_paise": 30000,
+        "nutrition_key": "sesame_seeds",
+    },
 ]
 
 
@@ -51,7 +94,6 @@ def seed() -> None:
         ]:
             c.execute(f"DELETE FROM {t}")
 
-        # Insert demo seller with all 14 columns
         c.execute(
             """
             INSERT INTO sellers (
@@ -130,8 +172,8 @@ def seed() -> None:
         c.executemany(
             "INSERT INTO order_items VALUES (?,?,?,?,?,?)",
             [
-                (1, 1, 1, 1, 24, 12000),  # 24 x mango 200 g at MRP
-                (2, 1, 2, 3, 10, 8500),  # 10 x chakli, billed below MRP
+                (1, 1, 1, 1, 24, 12000),
+                (2, 1, 2, 3, 10, 8500),
                 (3, 2, 2, 3, 15, 9000),
             ],
         )
