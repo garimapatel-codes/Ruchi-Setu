@@ -11,6 +11,14 @@ REPLIES_EN = {
     "ask_turnover": "Roughly how much do you sell in a year? (e.g. 5 lakh)",
     "fssai_ok": "FSSAI verified ✓ Now tell me about your first product: ingredients, pack sizes, "
     "MRP and shelf life.",
+    "fssai_verified": "FSSAI verified ✓ Number {number}, valid till {until}. "
+    "Your labels can now carry this number.",
+    "fssai_problems": "I read your certificate, but it needs attention:\n{missing}\n{guidance}",
+    "cert_unreadable": "I couldn't read the 14-digit FSSAI number clearly. "
+    "Please send a sharper photo of the full certificate, in good light.",
+    "not_a_certificate": "That doesn't look like an FSSAI certificate. "
+    "Please send a photo of your FSSAI registration or licence.",
+    "photos_not_ready": "I can't open photos yet. Please upload the certificate on the website.",
     # General
     "help": "I can take orders and new stock.\n"
     '• Forward an order, e.g. "Ramesh 9900000002 wants 24 mango pickle 200g by Friday"\n'

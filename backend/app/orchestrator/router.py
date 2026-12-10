@@ -1,13 +1,13 @@
 """The orchestrator: decides the next step for every message. Plain rules, no AI.
 
-Flows (CONTRACTS.md §5): orders (§5b) and stock-in (§5c).
-Onboarding by chat (§5a) comes later; sellers register on the website first.
+Flows (CONTRACTS.md §5): FSSAI certificate photo (§5a), orders (§5b), stock-in (§5c).
+Sellers register on the website first; product setup by chat comes later.
 """
 
 import os
 from datetime import date, datetime
 
-from app.agents import run_intake
+from app.agents import read_certificate, run_intake
 from app.agents.intake import normalise_phone
 from app.labels import make_label
 from app.models import (
@@ -24,6 +24,7 @@ from app.models import (
 from app.orchestrator import store
 from app.orchestrator.replies import button_title, say
 from app.tools import batches, fssai, shortfall, stock
+from app.whatsapp import download_media
 
 # Conversation states (stored per phone in conversation_state)
 IDLE = "idle"
@@ -98,10 +99,48 @@ def handle_message(msg: InboundMessage) -> list[OutboundMessage]:
     if state == AWAITING_BUYER_PHONE and msg.kind in (InboundKind.contacts, InboundKind.text):
         return _on_buyer_phone(seller, msg, ctx)
 
+    if msg.kind == InboundKind.image and msg.media_id:
+        return _on_certificate(seller, msg)
+
     if msg.kind in (InboundKind.text, InboundKind.audio) and msg.text:
         return _on_text(seller, msg)
 
     return [_text(msg.phone, say("help"))]
+
+
+# --- FSSAI certificate photo ----------------------------------------------------
+
+
+def _on_certificate(seller, msg: InboundMessage) -> list[OutboundMessage]:
+    try:
+        image = download_media(msg.media_id)
+    except NotImplementedError:
+        return [_text(msg.phone, say("photos_not_ready"))]
+
+    read = read_certificate(image)
+    if "ai_unavailable" in read.missing_fields:
+        return [_text(msg.phone, say("ai_down"))]
+    if "not_a_certificate" in read.missing_fields:
+        return [_text(msg.phone, say("not_a_certificate"))]
+    if read.fssai_number is None:
+        return [_text(msg.phone, say("cert_unreadable"))]
+
+    store.save_certificate(seller["id"], read)
+    check = fssai.check(seller["id"])
+    store.set_fssai_verified(seller["id"], check.ok_to_label)
+    if check.ok_to_label:
+        until = nice_date(read.valid_until) + " " + read.valid_until[:4] if read.valid_until else ""
+        return [_text(msg.phone, say("fssai_verified", number=read.fssai_number, until=until))]
+    return [
+        _text(
+            msg.phone,
+            say(
+                "fssai_problems",
+                missing="\n".join(f"• {m}" for m in check.missing),
+                guidance=check.guidance,
+            ),
+        )
+    ]
 
 
 # --- free text: one intake call ----------------------------------------------

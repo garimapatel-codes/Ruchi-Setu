@@ -5,10 +5,9 @@ If the AI is down, or writes a health claim, we fall back to a plain template,
 so a buyer always gets an honest note.
 """
 
-import os
 import re
 
-from app.agents.lyzr_client import LyzrError, call_agent
+from app.agents.llm import AIUnavailable, ask
 from app.models import Product, StoryResult
 
 MAX_CHARS = 400
@@ -60,10 +59,9 @@ def _fit(text: str) -> str:
 
 def run_story(product: Product, maker: str | None = None, place: str | None = None) -> StoryResult:
     """Write a short ingredient note for buyers (max 400 chars)."""
-    agent_id = os.getenv("LYZR_STORY_AGENT_ID", "")
     try:
-        note = _fit(call_agent(agent_id, build_message(product, maker, place)))
-    except LyzrError:
+        note = _fit(ask("story", build_message(product, maker, place), json_mode=False))
+    except AIUnavailable:
         note = ""
 
     if not note or HEALTH_CLAIMS.search(note):

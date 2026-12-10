@@ -4,21 +4,34 @@ One Lyzr call per message. Everything after the call is plain code.
 """
 
 import json
-import os
 import re
+from datetime import date, timedelta
 
 from pydantic import ValidationError
 
-from app.agents.lyzr_client import LyzrError, call_agent
+from app.agents.llm import AIUnavailable, ask
 from app.models import IntakeIntent, IntakeResult, ProductRef
 
 _CODE_FENCE = re.compile(r"^```(?:json)?\s*|\s*```$")
 
 
+def calendar(today: str) -> str:
+    """Today plus the next 7 days with weekday names, so the AI never has to work dates out."""
+    start = date.fromisoformat(today)
+    days = [start + timedelta(days=n) for n in range(1, 8)]
+    return ", ".join(f"{d:%A} {d.isoformat()}" for d in days)
+
+
 def build_message(text: str, products: list[ProductRef], today: str) -> str:
-    """The exact text the Lyzr intake agent expects: TODAY, PRODUCTS, MESSAGE."""
+    """The exact text the intake agent expects: TODAY, NEXT_7_DAYS, PRODUCTS, MESSAGE."""
     product_list = json.dumps([p.model_dump() for p in products], ensure_ascii=False)
-    return f"TODAY: {today}\nPRODUCTS: {product_list}\nMESSAGE: {text}"
+    weekday = date.fromisoformat(today).strftime("%A")
+    return (
+        f"TODAY: {today} ({weekday})\n"
+        f"NEXT_7_DAYS: {calendar(today)}\n"
+        f"PRODUCTS: {product_list}\n"
+        f"MESSAGE: {text}"
+    )
 
 
 def _clean(raw: str) -> str:
@@ -69,10 +82,9 @@ def _failed(reason: str) -> IntakeResult:
 
 def run_intake(text: str, products: list[ProductRef], today: str) -> IntakeResult:
     """Extract a structured order or stock-in from a seller's message (one AI call)."""
-    agent_id = os.getenv("LYZR_INTAKE_AGENT_ID", "")
     try:
-        raw = call_agent(agent_id, build_message(text, products, today))
-    except LyzrError:
+        raw = ask("intake", build_message(text, products, today))
+    except AIUnavailable:
         return _failed("ai_unavailable")
 
     result = parse_reply(raw)

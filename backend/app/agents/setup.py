@@ -5,13 +5,12 @@ and the orchestrator asks her.
 """
 
 import json
-import os
 from pathlib import Path
 
 from pydantic import ValidationError
 
 from app.agents.intake import _clean
-from app.agents.lyzr_client import LyzrError, call_agent
+from app.agents.llm import AIUnavailable, ask
 from app.models import SetupResult
 
 NUTRITION_FILE = Path(__file__).resolve().parents[3] / "data" / "nutrition_reference.json"
@@ -64,10 +63,9 @@ def _failed(reason: str) -> SetupResult:
 
 def run_setup(text: str) -> SetupResult:
     """Turn a spoken/typed recipe into product data. Never guess shelf life."""
-    agent_id = os.getenv("LYZR_SETUP_AGENT_ID", "")
     try:
-        raw = call_agent(agent_id, build_message(text))
-    except LyzrError:
+        raw = ask("setup", build_message(text))
+    except AIUnavailable:
         return _failed("ai_unavailable")
 
     result = parse_reply(raw)

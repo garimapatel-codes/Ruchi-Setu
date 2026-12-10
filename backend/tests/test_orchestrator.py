@@ -11,6 +11,7 @@ from app.db.seed import seed
 from app.models import (
     Allocation,
     Batch,
+    CertificateRead,
     FssaiCheck,
     FssaiType,
     InboundKind,
@@ -286,3 +287,52 @@ def test_ai_down_gets_polite_retry_message(fakes):
 def test_button_for_someone_elses_or_old_order_is_ignored(fakes):
     out = router.handle_message(tap("YES:9999"))
     assert "expired" in out[0].text
+
+
+# --- FSSAI certificate photo -------------------------------------------------
+
+
+def photo() -> InboundMessage:
+    return InboundMessage(
+        phone=SELLER, kind=InboundKind.image, media_id="m1", received_at=f"{TODAY}T09:00:00"
+    )
+
+
+def test_certificate_photo_is_read_saved_and_verified(fakes, monkeypatch):
+    monkeypatch.setattr(router, "download_media", lambda media_id: b"jpeg-bytes")
+    monkeypatch.setattr(
+        router,
+        "read_certificate",
+        lambda image: CertificateRead(
+            fssai_number="21224012000999",
+            fssai_type=FssaiType.basic_registration,
+            valid_until="2027-03-31",
+            confidence=0.9,
+        ),
+    )
+    out = router.handle_message(photo())
+    assert "FSSAI verified" in out[0].text and "21224012000999" in out[0].text
+    seller = store.seller_by_phone(SELLER)
+    assert seller["fssai_number"] == "21224012000999"
+    assert seller["fssai_valid_until"] == "2027-03-31"
+    assert seller["fssai_verified"] == 1
+
+
+def test_blurry_certificate_asks_for_a_sharper_photo(fakes, monkeypatch):
+    monkeypatch.setattr(router, "download_media", lambda media_id: b"jpeg-bytes")
+    monkeypatch.setattr(
+        router,
+        "read_certificate",
+        lambda image: CertificateRead(missing_fields=["fssai_number"], confidence=0.3),
+    )
+    out = router.handle_message(photo())
+    assert "sharper photo" in out[0].text
+
+
+def test_photo_before_media_download_exists(fakes, monkeypatch):
+    def not_ready(media_id):
+        raise NotImplementedError
+
+    monkeypatch.setattr(router, "download_media", not_ready)
+    out = router.handle_message(photo())
+    assert "website" in out[0].text

@@ -1,7 +1,7 @@
-"""Story writer tests. Lyzr is never called here: call_agent is replaced with a fake."""
+"""Story writer tests. No AI is called here: ask() is replaced with a fake."""
 
 from app.agents import story
-from app.agents.lyzr_client import LyzrError
+from app.agents.llm import AIUnavailable
 from app.models import Ingredient, Product
 
 MANGO = Product(
@@ -30,13 +30,13 @@ GOOD_NOTE = (
 def fake_lyzr(monkeypatch, reply: str = "", error: bool = False) -> list[str]:
     sent: list[str] = []
 
-    def _fake(agent_id, message, session_id=None):
+    def _fake(agent, message, json_mode=True):
         sent.append(message)
         if error:
-            raise LyzrError("offline")
+            raise AIUnavailable("offline")
         return reply
 
-    monkeypatch.setattr(story, "call_agent", _fake)
+    monkeypatch.setattr(story, "ask", _fake)
     return sent
 
 

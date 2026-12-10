@@ -1,6 +1,6 @@
 """Try the real intake agent on one message (uses 1 Lyzr call).
 
-Run from backend/:  python try_intake.py "Ramesh Stores 9900000002 wants 24 mango pickle 200g by Friday"
+Run from backend/:  python try_intake.py Ramesh 9900000002 wants 24 mango pickle 200g by Friday
 """
 
 import sys

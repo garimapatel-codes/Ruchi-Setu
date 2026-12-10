@@ -1,10 +1,11 @@
-"""Intake agent tests. Lyzr is never called here: call_agent is replaced with a fake."""
+"""Intake agent tests. No AI is called here: ask() is replaced with a fake."""
 
 import json
 
 import pytest
 
 from app.agents import intake
+from app.agents.llm import AIUnavailable
 from app.agents.lyzr_client import LyzrError, call_agent
 from app.models import IntakeIntent, ProductRef
 
@@ -46,13 +47,13 @@ def fake_lyzr(monkeypatch, reply: str | None = None, error: bool = False) -> lis
     """Replace the Lyzr call. Returns a list that collects the messages sent."""
     sent: list[str] = []
 
-    def _fake(agent_id: str, message: str, session_id: str | None = None) -> str:
+    def _fake(agent: str, message: str, json_mode: bool = True) -> str:
         sent.append(message)
         if error:
-            raise LyzrError("offline")
+            raise AIUnavailable("offline")
         return reply or ""
 
-    monkeypatch.setattr(intake, "call_agent", _fake)
+    monkeypatch.setattr(intake, "ask", _fake)
     return sent
 
 
@@ -119,7 +120,8 @@ def test_lyzr_down_is_reported_not_crashed(monkeypatch):
 def test_message_sent_to_lyzr_has_today_products_and_text(monkeypatch):
     sent = fake_lyzr(monkeypatch, json.dumps(ORDER_REPLY))
     intake.run_intake("hello there", PRODUCTS, TODAY)
-    assert sent[0].startswith("TODAY: 2026-12-09\nPRODUCTS: ")
+    assert sent[0].startswith("TODAY: 2026-12-09 (Wednesday)\nNEXT_7_DAYS: Thursday 2026-12-10, ")
+    assert "Friday 2026-12-11" in sent[0]
     assert '"Mango Pickle"' in sent[0]
     assert sent[0].endswith("MESSAGE: hello there")
 

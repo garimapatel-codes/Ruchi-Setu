@@ -7,7 +7,7 @@ import json
 from datetime import datetime
 
 from app.db import get_conn
-from app.models import OrderStatus, ProductRef
+from app.models import CertificateRead, FssaiType, OrderStatus, ProductRef
 
 # --- conversation state ------------------------------------------------------
 
@@ -70,6 +70,29 @@ def pack_size(product_id: int, label: str):
         return conn.execute(
             "SELECT * FROM pack_sizes WHERE product_id = ? AND label = ?", (product_id, label)
         ).fetchone()
+
+
+def save_certificate(seller_id: int, read: CertificateRead) -> None:
+    """Save what was read from the certificate photo (only fields that were read)."""
+    with get_conn() as conn:
+        conn.execute(
+            "UPDATE sellers SET fssai_number = ? WHERE id = ?", (read.fssai_number, seller_id)
+        )
+        if read.fssai_type != FssaiType.unknown:
+            conn.execute(
+                "UPDATE sellers SET fssai_type = ? WHERE id = ?",
+                (read.fssai_type.value, seller_id),
+            )
+        if read.valid_until:
+            conn.execute(
+                "UPDATE sellers SET fssai_valid_until = ? WHERE id = ?",
+                (read.valid_until, seller_id),
+            )
+
+
+def set_fssai_verified(seller_id: int, ok: bool) -> None:
+    with get_conn() as conn:
+        conn.execute("UPDATE sellers SET fssai_verified = ? WHERE id = ?", (int(ok), seller_id))
 
 
 # --- buyers and orders -------------------------------------------------------
