@@ -1,15 +1,10 @@
-
 import json
 from pathlib import Path
 
 from app.db import get_conn
 from app.models import NutritionPer100g
 
-REFERENCE_FILE = (
-    Path(__file__).resolve().parents[3]
-    / "data"
-    / "nutrition_reference.json"
-)
+REFERENCE_FILE = Path(__file__).resolve().parents[3] / "data" / "nutrition_reference.json"
 
 
 def estimate(product_id: int) -> NutritionPer100g:

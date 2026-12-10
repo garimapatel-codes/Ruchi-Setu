@@ -1,4 +1,3 @@
-
 import json
 from decimal import ROUND_HALF_UP, Decimal
 
@@ -48,9 +47,7 @@ def cost_per_pack(pack_size_id: int) -> CostBreakdown:
             cost = ingredient["cost_per_unit_paise"]
 
             if cost is None:
-                raise ValueError(
-                    f"Cost missing for ingredient: {ingredient['name']}"
-                )
+                raise ValueError(f"Cost missing for ingredient: {ingredient['name']}")
 
             quantity = Decimal(str(ingredient["qty_per_batch"]))
             batch_cost += quantity * Decimal(str(cost))
@@ -64,9 +61,7 @@ def cost_per_pack(pack_size_id: int) -> CostBreakdown:
         total = ingredients_paise + packaging + fuel + labour
 
         margin = Decimal(str(row["margin_percent"]))
-        suggested = money(
-            Decimal(total) * (1 + margin / Decimal("100"))
-        )
+        suggested = money(Decimal(total) * (1 + margin / Decimal("100")))
 
         mrp = row["mrp_paise"]
         profit = mrp - total if mrp is not None else None

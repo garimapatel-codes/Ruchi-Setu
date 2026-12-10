@@ -1,4 +1,3 @@
-
 import json
 import sqlite3
 
@@ -82,9 +81,7 @@ def test_estimate_returns_none_for_missing_values(nutrition_setup):
 
     reference["ingredient_b"]["protein_g"] = None
 
-    nutrition.REFERENCE_FILE.write_text(
-        json.dumps(reference), encoding="utf-8"
-    )
+    nutrition.REFERENCE_FILE.write_text(json.dumps(reference), encoding="utf-8")
 
     result = nutrition.estimate(1)
 
@@ -97,9 +94,9 @@ def test_estimate_returns_none_for_unsupported_units(nutrition_setup):
 
     with get_conn() as conn:
         ingredients = json.loads(
-            conn.execute(
-                "SELECT ingredients_json FROM products WHERE id = 1"
-            ).fetchone()["ingredients_json"]
+            conn.execute("SELECT ingredients_json FROM products WHERE id = 1").fetchone()[
+                "ingredients_json"
+            ]
         )
         ingredients[0]["unit"] = "ml"
 
@@ -123,9 +120,7 @@ def test_estimate_rejects_invalid_batch_yield(nutrition_setup):
     get_conn, _ = nutrition_setup
 
     with get_conn() as conn:
-        conn.execute(
-            "UPDATE products SET batch_yield_g = 0 WHERE id = 1"
-        )
+        conn.execute("UPDATE products SET batch_yield_g = 0 WHERE id = 1")
 
     with pytest.raises(ValueError, match="batch yield"):
         nutrition.estimate(1)
@@ -136,9 +131,9 @@ def test_estimate_rejects_missing_reference_key(nutrition_setup):
 
     with get_conn() as conn:
         ingredients = json.loads(
-            conn.execute(
-                "SELECT ingredients_json FROM products WHERE id = 1"
-            ).fetchone()["ingredients_json"]
+            conn.execute("SELECT ingredients_json FROM products WHERE id = 1").fetchone()[
+                "ingredients_json"
+            ]
         )
         ingredients[0]["nutrition_key"] = "unknown_ingredient"
 

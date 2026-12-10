@@ -1,4 +1,3 @@
-
 """Shared data contracts for Ruchi-Setu.
 
 TEAM LEAD ONLY edits this file. Everyone else imports from it.
