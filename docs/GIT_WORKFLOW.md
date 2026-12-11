@@ -71,7 +71,7 @@ Before `git add .`, run `git status`. If you see `.env`, a `.db` file or `.venv`
 ### 2. Get everyone else's work (start of every day)
 While on your own branch:
 ```cmd
-git pull origin main
+git pull --no-edit origin main
 ```
 Now your laptop has the whole app — everyone's merged parts plus yours. Run it and test it together.
 
@@ -112,6 +112,7 @@ Not sure? Stop and ask the group before pushing.
 | Problem | Fix |
 |---|---|
 | `! [rejected] ... (fetch first)` when pushing | Someone pushed first. `git pull` then `git push` |
+| Terminal shows a screen with `MERGE_MSG` and `-- INSERT --` (Vim) | Press **Esc**, type `:wq`, press **Enter** (or Esc then `ZZ`). Next time use `git pull --no-edit origin main` |
 | I don't know which branch I'm on | `git branch` — the one with `*` is yours right now |
 | I was working on `main` by mistake | Not committed yet: `git checkout tools` (your changes come with you) |
 | `pytest: command not found` / `No module named fastapi` | `cd backend` then `.venv\Scripts\activate` |
