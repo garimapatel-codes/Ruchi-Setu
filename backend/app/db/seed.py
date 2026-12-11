@@ -3,6 +3,10 @@
 import json
 
 from app.db import get_conn, init_db
+from app.security import hash_password
+
+# Demo login for the website: lakshmi@example.com / demo1234 (demo data only)
+DEMO_PASSWORD = "demo1234"
 
 ING_MANGO = [
     {
@@ -108,14 +112,14 @@ def seed() -> None:
                 1,
                 "Lakshmi Home Foods",
                 "919900000001",
-                "12, 3rd Cross, Hubballi, Karnataka 580020",
+                "12 Gandhi Road, Vidya Nagar, Hubballi, Karnataka - 580021",
                 "lakshmi@example.com",
-                "DEMO_ONLY_NOT_A_REAL_PASSWORD_HASH",
+                hash_password(DEMO_PASSWORD),
                 "Lakshmi Home Foods",
                 80000000,
-                "21226999000123",
+                "21225017000421",  # matches data/demo/lakshmi-cert-valid.png
                 "basic_registration",
-                "2028-03-31",
+                "2027-03-31",
                 1,
                 None,
                 "919900000001",

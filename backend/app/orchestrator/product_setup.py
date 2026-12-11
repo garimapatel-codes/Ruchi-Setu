@@ -191,11 +191,11 @@ def _continue(seller, phone: str, draft: SetupResult, ctx: dict) -> list[Outboun
         return [text(phone, question_text(draft, q))]
 
     product_id = store.save_product(seller["id"], draft, ctx["overheads"])
-    _add_story_and_nutrition(seller, product_id)
+    add_story_and_nutrition(seller, product_id)
     return price_check(phone, product_id)
 
 
-def _add_story_and_nutrition(seller, product_id: int) -> None:
+def add_story_and_nutrition(seller, product_id: int) -> None:
     product = store.product_model(product_id)
     address = [part.strip() for part in (seller["address"] or "").split(",") if part.strip()]
     place = ", ".join(address[-2:]) if address else None

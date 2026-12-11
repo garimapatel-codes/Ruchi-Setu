@@ -11,7 +11,7 @@ from fastapi import FastAPI, HTTPException, Query, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import PlainTextResponse
 
-from app.api import auth
+from app.api import auth, fssai, orders, products, public, stock
 from app.api.sellers import router as sellers_router
 from app.db import init_db
 
@@ -33,6 +33,9 @@ app.add_middleware(
 
 app.include_router(sellers_router)
 app.include_router(auth.router)
+# Website API (products, stock, orders, FSSAI) and the public QR batch page
+for _module in (products, stock, orders, fssai, public):
+    app.include_router(_module.router)
 
 
 @app.on_event("startup")
