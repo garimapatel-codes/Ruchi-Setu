@@ -103,6 +103,7 @@ function LoginPage() {
               />
             </div>
 
+            {/* Forgot Password Link */}
             <div className="flex justify-end">
               <Link
                 to="/forgot-password"

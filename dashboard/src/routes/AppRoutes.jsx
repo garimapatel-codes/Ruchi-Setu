@@ -10,7 +10,9 @@ import ProductsPage from "../pages/ProductsPage";
 import StockPage from "../pages/StockPage";
 import OrdersPage from "../pages/OrdersPage";
 import BatchLookupPage from "../pages/BatchLookupPage";
-
+import LabelGenerationPage from "../pages/LabelGenerationPage";
+import ForgotPasswordPage from "../pages/ForgotPasswordPage";
+import ResetPasswordPage from "../pages/ResetPasswordPage";
 
 
 function NotFoundPage() {
@@ -34,6 +36,9 @@ function AppRoutes() {
                     <Route path="/seller/orders" element={<OrdersPage />} />
                     <Route path="*" element={<NotFoundPage />} />
                     <Route path="/batch/:batchNo" element={<BatchLookupPage />} />
+                    <Route path="/seller/labels" element={<LabelGenerationPage />}/>
+                    <Route path="/forgot-password" element={<ForgotPasswordPage />} />
+                    <Route path="/reset-password" element={<ResetPasswordPage />} />
                 </Routes>
             </div>
         </div>

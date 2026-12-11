@@ -1,5 +1,6 @@
 
 import { Link } from 'react-router-dom';
+import SellerLayout from "../components/SellerLayout";
 
 function SellerDashboard() {
   const stats = [
@@ -59,56 +60,8 @@ function SellerDashboard() {
     { name: 'Mango Pickle', stock: 12 },
   ];
 
-  const navLinks = [
-    { label: 'Dashboard', path: '/seller', icon: '▦' },
-    { label: 'My Profile', path: '/seller/profile', icon: '♙' },
-    { label: 'Products', path: '/seller/products', icon: '□' },
-    { label: 'Stock', path: '/seller/stock', icon: '▤' },
-    { label: 'Orders', path: '/seller/orders', icon: '☷' },
-  ];
-
   return (
-    <div className="min-h-screen bg-[#FFF8E9] md:flex">
-
-      {/* Sidebar */}
-      <aside className="w-full bg-[#173D30] px-6 py-6 text-white md:min-h-screen md:w-64 md:shrink-0">
-
-        <Link to="/" className="text-2xl font-bold">
-          Ruchi<span className="text-[#F4A340]">-Setu</span>
-        </Link>
-
-        <p className="mt-2 text-xs text-white/60">
-          SELLER WORKSPACE
-        </p>
-
-        <nav className="mt-10 flex gap-2 overflow-x-auto md:flex-col">
-          {navLinks.map((item) => (
-            <Link
-              key={item.label}
-              to={item.path}
-              className={`flex shrink-0 items-center gap-3 rounded-lg px-4 py-3 text-sm transition ${
-                item.label === 'Dashboard'
-                  ? 'bg-[#F4A340] font-semibold text-[#173D30]'
-                  : 'text-white/80 hover:bg-white/10 hover:text-white'
-              }`}
-            >
-              <span className="text-lg">{item.icon}</span>
-              {item.label}
-            </Link>
-          ))}
-        </nav>
-
-        <div className="mt-10 border-t border-white/15 pt-6">
-          <Link
-            to="/"
-            className="text-sm text-white/70 hover:text-[#F4A340]"
-          >
-            ← Back to Homepage
-          </Link>
-        </div>
-      </aside>
-
-      {/* Main Content */}
+    <SellerLayout>
       <main className="min-w-0 flex-1 px-5 py-8 md:px-10">
 
         {/* Header */}
@@ -337,7 +290,7 @@ function SellerDashboard() {
         </p>
 
       </main>
-    </div>
+    </SellerLayout>
   );
 }
 
