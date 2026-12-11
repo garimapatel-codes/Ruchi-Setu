@@ -4,10 +4,12 @@ import hashlib
 import secrets
 import sqlite3
 
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, Depends, HTTPException
+from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from pydantic import BaseModel
 
 from app.db.conn import get_conn
+from app.security import verify_access_token
 
 router = APIRouter(prefix="/api/seller", tags=["seller"])
 
@@ -92,6 +94,38 @@ def get_seller_by_phone(phone: str):
             FROM sellers WHERE phone = ?
             """,
             (phone,),
+        ).fetchone()
+
+    if row is None:
+        raise HTTPException(status_code=404, detail="Seller not found.")
+
+    return dict(row)
+
+bearer_scheme = HTTPBearer()
+
+
+@router.get("/me")
+def get_current_seller(
+    credentials: HTTPAuthorizationCredentials = Depends(bearer_scheme),
+):
+    """Return the profile of the seller identified by the access token."""
+    try:
+        seller_id = verify_access_token(credentials.credentials)
+    except ValueError as exc:
+        raise HTTPException(
+            status_code=401,
+            detail="Invalid or expired access token.",
+            headers={"WWW-Authenticate": "Bearer"},
+        ) from exc
+
+    with get_conn() as conn:
+        row = conn.execute(
+            """
+            SELECT id, name, email, phone, business_name, address
+            FROM sellers
+            WHERE id = ?
+            """,
+            (seller_id,),
         ).fetchone()
 
     if row is None:
