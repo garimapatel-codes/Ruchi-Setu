@@ -7,7 +7,15 @@ import json
 from datetime import datetime
 
 from app.db import get_conn
-from app.models import CertificateRead, FssaiType, OrderStatus, ProductRef
+from app.models import (
+    CertificateRead,
+    FssaiType,
+    NutritionPer100g,
+    OrderStatus,
+    Product,
+    ProductRef,
+    SetupResult,
+)
 
 # --- conversation state ------------------------------------------------------
 
@@ -212,3 +220,114 @@ def approve_labels(order_id: int) -> None:
             """,
             (datetime.now().isoformat(timespec="seconds"), order_id),
         )
+
+
+# --- products (setup by chat) ------------------------------------------------
+
+
+def _product_code(conn, seller_id: int, name: str) -> str:
+    """3-letter code for batch numbers: 'Lemon Pickle' -> 'LMN'. Made unique per seller."""
+    letters = [c for c in name.upper() if c.isalpha()]
+    consonants = [c for c in letters if c not in "AEIOU"]
+    base = "".join((consonants if len(consonants) >= 3 else letters)[:3]).ljust(3, "X")
+    code, n = base, 1
+    while conn.execute(
+        "SELECT 1 FROM products WHERE seller_id = ? AND code = ?", (seller_id, code)
+    ).fetchone():
+        n += 1
+        code = f"{base[:2]}{n}"
+    return code
+
+
+def save_product(seller_id: int, draft: SetupResult, overheads: list[int]) -> int:
+    """Save a finished setup draft: product, its pack sizes and cost settings.
+
+    overheads = [packaging_paise, fuel_paise, labour_paise] per pack (same for every pack size).
+    """
+    yield_g = draft.batch_yield_g
+    if not yield_g and draft.pack_sizes and draft.pack_sizes[0].units_per_batch:
+        yield_g = draft.pack_sizes[0].net_qty_g * draft.pack_sizes[0].units_per_batch
+    with get_conn() as conn:
+        product_id = conn.execute(
+            """
+            INSERT INTO products (seller_id, code, name, veg, ingredients_json, allergens_json,
+                                  storage_instructions, shelf_life_days, batch_yield_g)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+            """,
+            (
+                seller_id,
+                _product_code(conn, seller_id, draft.name),
+                draft.name,
+                int(draft.veg),
+                json.dumps([i.model_dump() for i in draft.ingredients]),
+                json.dumps(draft.allergens),
+                draft.storage_instructions,
+                draft.shelf_life_days,
+                yield_g,
+            ),
+        ).lastrowid
+        for pack in draft.pack_sizes:
+            pack_id = conn.execute(
+                """
+                INSERT INTO pack_sizes (product_id, label, net_qty_g, mrp_paise, units_per_batch)
+                VALUES (?, ?, ?, ?, ?)
+                """,
+                (product_id, pack.label, pack.net_qty_g, pack.mrp_paise, pack.units_per_batch),
+            ).lastrowid
+            conn.execute(
+                """
+                INSERT INTO cost_settings (pack_size_id, packaging_paise, fuel_paise, labour_paise)
+                VALUES (?, ?, ?, ?)
+                """,
+                (pack_id, *overheads),
+            )
+    return product_id
+
+
+def product_model(product_id: int) -> Product:
+    with get_conn() as conn:
+        p = conn.execute("SELECT * FROM products WHERE id = ?", (product_id,)).fetchone()
+        packs = conn.execute(
+            "SELECT * FROM pack_sizes WHERE product_id = ? ORDER BY id", (product_id,)
+        ).fetchall()
+    return Product(
+        id=p["id"],
+        seller_id=p["seller_id"],
+        code=p["code"],
+        name=p["name"],
+        veg=bool(p["veg"]),
+        ingredients=json.loads(p["ingredients_json"]),
+        allergens=json.loads(p["allergens_json"] or "[]"),
+        allergens_confirmed=bool(p["allergens_confirmed"]),
+        storage_instructions=p["storage_instructions"],
+        shelf_life_days=p["shelf_life_days"],
+        batch_yield_g=p["batch_yield_g"],
+        prices_confirmed=bool(p["prices_confirmed"]),
+        story=p["story"],
+        nutrition=json.loads(p["nutrition_json"]) if p["nutrition_json"] else None,
+        pack_sizes=[dict(r) for r in packs],
+    )
+
+
+def set_product_extras(
+    product_id: int, story: str | None, nutrition: NutritionPer100g | None
+) -> None:
+    with get_conn() as conn:
+        conn.execute(
+            "UPDATE products SET story = ?, nutrition_json = ? WHERE id = ?",
+            (story, nutrition.model_dump_json() if nutrition else None, product_id),
+        )
+
+
+def confirm_product(product_id: int) -> None:
+    """Seller tapped Price OK: prices and the suggested allergens are now confirmed."""
+    with get_conn() as conn:
+        conn.execute(
+            "UPDATE products SET prices_confirmed = 1, allergens_confirmed = 1 WHERE id = ?",
+            (product_id,),
+        )
+
+
+def set_mrp(pack_size_id: int, mrp_paise: int) -> None:
+    with get_conn() as conn:
+        conn.execute("UPDATE pack_sizes SET mrp_paise = ? WHERE id = ?", (mrp_paise, pack_size_id))

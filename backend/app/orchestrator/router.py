@@ -5,24 +5,26 @@ Sellers register on the website first; product setup by chat comes later.
 """
 
 import os
-from datetime import date, datetime
+from datetime import date
 
 from app.agents import read_certificate, run_intake
 from app.agents.intake import normalise_phone
 from app.labels import make_label
 from app.models import (
-    Button,
     FssaiNotVerified,
     InboundKind,
     InboundMessage,
     IntakeIntent,
     IntakeResult,
     OrderStatus,
-    OutboundKind,
     OutboundMessage,
 )
-from app.orchestrator import store
-from app.orchestrator.replies import button_title, say
+from app.orchestrator import product_setup, store
+from app.orchestrator.out import ask as _ask
+from app.orchestrator.out import doc as _doc
+from app.orchestrator.out import nice_date, rupees
+from app.orchestrator.out import text as _text
+from app.orchestrator.replies import say
 from app.tools import batches, fssai, shortfall, stock
 from app.whatsapp import download_media
 
@@ -36,42 +38,6 @@ AWAITING_STOCK_OK = "awaiting_stock_ok"
 
 
 # --- small helpers -----------------------------------------------------------
-
-
-def _text(to: str, text: str, buyer: bool = False) -> OutboundMessage:
-    return OutboundMessage(to=to, kind=OutboundKind.text, text=text, is_business_initiated=buyer)
-
-
-def _ask(to: str, text: str, *buttons: tuple[str, int]) -> OutboundMessage:
-    """A message with reply buttons. buttons = (ACTION, id) pairs -> payload 'ACTION:id'."""
-    return OutboundMessage(
-        to=to,
-        kind=OutboundKind.buttons,
-        text=text,
-        buttons=[Button(id=f"{a}:{i}", title=button_title(a)) for a, i in buttons],
-    )
-
-
-def _doc(to: str, path: str, caption: str, buyer: bool = False) -> OutboundMessage:
-    return OutboundMessage(
-        to=to,
-        kind=OutboundKind.document,
-        document_path=path,
-        caption=caption,
-        is_business_initiated=buyer,
-    )
-
-
-def rupees(paise: int) -> str:
-    """12000 -> '₹120', 378050 -> '₹3,780.50'."""
-    if paise % 100 == 0:
-        return f"₹{paise // 100:,}"
-    return f"₹{paise / 100:,.2f}"
-
-
-def nice_date(iso: str) -> str:
-    """'2026-12-11' -> 'Fri 11 Dec'."""
-    return datetime.strptime(iso, "%Y-%m-%d").strftime("%a %d %b").replace(" 0", " ")
 
 
 def _today(msg: InboundMessage) -> str:
@@ -101,6 +67,9 @@ def handle_message(msg: InboundMessage) -> list[OutboundMessage]:
 
     if msg.kind == InboundKind.image and msg.media_id:
         return _on_certificate(seller, msg)
+
+    if state in product_setup.STATES and msg.kind in (InboundKind.text, InboundKind.audio):
+        return product_setup.on_text(seller, msg, state, ctx)
 
     if msg.kind in (InboundKind.text, InboundKind.audio) and msg.text:
         return _on_text(seller, msg)
@@ -147,6 +116,9 @@ def _on_certificate(seller, msg: InboundMessage) -> list[OutboundMessage]:
 
 
 def _on_text(seller, msg: InboundMessage) -> list[OutboundMessage]:
+    if product_setup.wants_to_start(msg.text):
+        return product_setup.start(msg.phone)
+
     result = run_intake(msg.text, store.product_refs(seller["id"]), _today(msg))
 
     if result.intent == IntakeIntent.new_order:
@@ -279,6 +251,8 @@ def _on_button(seller, msg: InboundMessage, state: str, ctx: dict) -> list[Outbo
 
     if action == "STOCK_OK" and state == AWAITING_STOCK_OK and ctx.get("stock"):
         return _add_batch(seller, phone, ctx["stock"])
+    if action in ("PRICE_OK", "PRICE_EDIT") and raw_id.isdigit():
+        return product_setup.on_button(seller, phone, action, int(raw_id))
 
     order = store.order(int(raw_id), seller["id"]) if raw_id.isdigit() else None
     if order is None:

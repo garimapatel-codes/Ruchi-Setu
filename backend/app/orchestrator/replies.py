@@ -12,7 +12,7 @@ REPLIES_EN = {
     "fssai_ok": "FSSAI verified ✓ Now tell me about your first product: ingredients, pack sizes, "
     "MRP and shelf life.",
     "fssai_verified": "FSSAI verified ✓ Number {number}, valid till {until}. "
-    "Your labels can now carry this number.",
+    'Your labels can now carry this number. Send "add product" to set up your products.',
     "fssai_problems": "I read your certificate, but it needs attention:\n{missing}\n{guidance}",
     "cert_unreadable": "I couldn't read the 14-digit FSSAI number clearly. "
     "Please send a sharper photo of the full certificate, in good light.",
@@ -44,6 +44,35 @@ REPLIES_EN = {
     "buyer_note": "Namaste {buyer}! Your order from {seller} is ready.\n{story}",
     "delay_sent": "Delay message sent to {buyer}. I'll make the labels when new stock is logged.",
     "delay_skipped": "Okay, nothing sent. I'll make the labels when new stock is logged.",
+    # Product setup by chat
+    "ask_recipe": "Tell me about your product, by text or voice note: name, ingredients with "
+    "quantities and prices, pack sizes with MRP, how many packs one batch makes, "
+    'and how long it stays good.\n(Send "cancel" to stop.)',
+    "recipe_unclear": "I couldn't read a product in that. Please describe one product with its "
+    "ingredients and pack sizes.",
+    "ask_pack_sizes": 'What pack sizes do you sell, and at what MRP? e.g. "200 g jar at 120"',
+    "ask_shelf_life": 'How long does {product} stay good after it is made? e.g. "6 months" '
+    'or "90 days". (I never guess this.)',
+    "ask_mrp": "What is the MRP for the {pack}? (in rupees, e.g. 120)",
+    "ask_units_per_batch": "How many {pack} packs does one batch make?",
+    "ask_ingredient_cost": "What do you pay for {ingredient}, per {unit}? (in rupees, 0 if free)",
+    "ask_overheads": "Per pack, roughly how much is the jar/packet + label, the gas, and your "
+    'time? Reply with 3 numbers in rupees, e.g. "15 3 8". (0 0 0 if you don\'t know)',
+    "not_understood": "Sorry, I couldn't read that.",
+    "setup_cancelled": 'Okay, product setup stopped. Send "add product" to start again.',
+    "price_check": "{product}: price check\n{lines}\n{extras}",
+    "price_line": "• {pack}: cost {cost} · suggested min {suggested} · MRP {mrp} · profit {profit}",
+    "price_loss_warning": "  ⚠️ Your MRP is below your cost: you lose money on every pack.",
+    "allergens_to_confirm": "Allergens I found: {allergens}. Tapping Price OK also confirms "
+    "these go on the label.",
+    "nutrition_ok": "Nutrition per 100 g estimated from IFCT values ✓ (marked approximate).",
+    "nutrition_partial": "Nutrition: {filled} of {total} values estimated from IFCT; the rest "
+    "are missing, so they stay blank on the label (never guessed).",
+    "nutrition_missing": "Nutrition: some ingredient values are missing, so the label will "
+    "leave the nutrition panel out for now.",
+    "tap_price_button": "Please tap Price OK or Change MRP above.",
+    "ask_new_mrp": "New MRP for the {pack}? (in rupees, e.g. 130)",
+    "product_ready": "{product} is ready ✓ Forward me an order any time.",
     # Stock-in
     "stock_confirm": "New batch: {qty} × {product} {pack}, made {made}, best before {best}?",
     "no_shelf_life": "{product} has no shelf life saved, so I can't make a batch. "
@@ -60,6 +89,8 @@ BUTTONS_EN = {
     "SEND": "Send",
     "SKIP": "Skip",
     "STOCK_OK": "Add batch",
+    "PRICE_OK": "Price OK",
+    "PRICE_EDIT": "Change MRP",
 }
 
 
