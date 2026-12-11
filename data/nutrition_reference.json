@@ -1,7 +1,31 @@
+
 {
-  "_note": "Values PER 100 g of raw ingredient. Fill from IFCT 2017 (Indian Food Composition Tables, NIN) — do NOT make up numbers. Oils/salt/sugar: use IFCT or the pack's own nutrition panel. Owner: Data & tools.",
-  "_fields": ["energy_kcal", "protein_g", "carbohydrate_g", "total_sugars_g", "added_sugars_g", "total_fat_g", "saturated_fat_g", "trans_fat_g", "cholesterol_mg", "sodium_mg"],
-  "raw_mango": null,
+  "_note": "Nutrition values per 100 g of raw ingredient. Source: IFCT 2017, ICMR-NIN. Only verified values are entered. Null means unavailable or not yet verified; it does not mean zero.",
+  "_source": "Indian Food Composition Tables 2017 (IFCT), ICMR-NIN",
+  "_fields": [
+    "energy_kcal",
+    "protein_g",
+    "carbohydrate_g",
+    "total_sugars_g",
+    "added_sugars_g",
+    "total_fat_g",
+    "saturated_fat_g",
+    "trans_fat_g",
+    "cholesterol_mg",
+    "sodium_mg"
+  ],
+  "raw_mango": {
+    "energy_kcal": 49.0,
+    "protein_g": 0.69,
+    "carbohydrate_g": 10.59,
+    "total_sugars_g": null,
+    "added_sugars_g": null,
+    "total_fat_g": 0.08,
+    "saturated_fat_g": null,
+    "trans_fat_g": null,
+    "cholesterol_mg": null,
+    "sodium_mg": null
+  },
   "mustard_oil": null,
   "salt": null,
   "red_chilli_powder": null,
