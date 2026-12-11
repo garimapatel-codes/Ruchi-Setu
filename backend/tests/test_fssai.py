@@ -87,7 +87,7 @@ def test_expired_fssai(tmp_path, monkeypatch):
     assert "foscos.fssai.gov.in" in result.guidance
 
 
-def test_wrong_licence_type(tmp_path, monkeypatch):
+def test_higher_licence_than_needed_is_ok(tmp_path, monkeypatch):
     setup_test_db(tmp_path, monkeypatch)
 
     with db.get_conn() as conn:
@@ -99,4 +99,36 @@ def test_wrong_licence_type(tmp_path, monkeypatch):
     result = check(1)
 
     assert result.type_needed.value == "basic_registration"
+    assert result.ok_to_label  # a State Licence covers a Basic-sized business
+
+
+def test_lower_licence_than_needed_is_blocked(tmp_path, monkeypatch):
+    setup_test_db(tmp_path, monkeypatch)
+
+    with db.get_conn() as conn:
+        conn.execute(
+            "UPDATE sellers SET annual_turnover_paise = ? WHERE id = ?",
+            (500000000, 1),  # Rs 50 lakh: State Licence needed
+        )
+
+    result = check(1)
+
+    assert result.type_needed.value == "state_licence"
     assert not result.ok_to_label
+    assert "you need a State Licence, but you hold a Basic Registration" in result.missing[0]
+
+
+def test_messages_are_plain_english(tmp_path, monkeypatch):
+    setup_test_db(tmp_path, monkeypatch)
+
+    with db.get_conn() as conn:
+        conn.execute(
+            "UPDATE sellers SET fssai_number = '', fssai_valid_until = ? WHERE id = 1",
+            ("2026-03-31",),
+        )
+
+    result = check(1)
+
+    assert "You haven't added your FSSAI number yet." in result.missing
+    assert any("expired on 31 Mar 2026" in m for m in result.missing)
+    assert "pmfme" in result.guidance

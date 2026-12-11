@@ -98,7 +98,7 @@ def test_estimate_returns_none_for_unsupported_units(nutrition_setup):
                 "ingredients_json"
             ]
         )
-        ingredients[0]["unit"] = "ml"
+        ingredients[0]["unit"] = "pcs"  # pieces can't be turned into grams
 
         conn.execute(
             "UPDATE products SET ingredients_json = ? WHERE id = 1",
@@ -144,3 +144,20 @@ def test_estimate_rejects_missing_reference_key(nutrition_setup):
 
     with pytest.raises(ValueError, match="reference key missing"):
         nutrition.estimate(1)
+
+
+def test_litres_of_oil_count_as_grams():
+    assert nutrition.to_grams(1, "l", "mustard_oil") == pytest.approx(910)
+    assert nutrition.to_grams(250, "ml", "groundnut_oil") == pytest.approx(227.5)
+    assert nutrition.to_grams(100, "ml", "lemon_juice") == pytest.approx(100)
+    assert nutrition.to_grams(1, "l", "x", {"density_g_per_ml": 1.2}) == pytest.approx(1200)
+    assert nutrition.to_grams(3, "pcs", "lemon") is None
+
+
+def test_real_reference_file_is_filled():
+    data = json.loads(nutrition.REFERENCE_FILE.read_text(encoding="utf-8"))
+    for key, entry in data.items():
+        if key.startswith("_"):
+            continue
+        assert entry.get("source"), f"{key} has no source"
+        assert entry["energy_kcal"] is not None, f"{key} has no energy"

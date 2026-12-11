@@ -8,6 +8,20 @@ from app.models import FssaiCheck, FssaiType
 
 RULES_PATH = Path(__file__).resolve().parents[3] / "data" / "fssai_rules.json"
 
+# Higher number = higher level. A higher licence than needed is fine (SRS FR-9).
+LEVEL = {
+    FssaiType.unknown: 0,
+    FssaiType.basic_registration: 1,
+    FssaiType.state_licence: 2,
+    FssaiType.central_licence: 3,
+}
+NAME = {
+    FssaiType.unknown: "an unknown FSSAI type",
+    FssaiType.basic_registration: "Basic Registration",
+    FssaiType.state_licence: "State Licence",
+    FssaiType.central_licence: "Central Licence",
+}
+
 
 def check(seller_id: int) -> FssaiCheck:
     rules = json.loads(RULES_PATH.read_text())
@@ -51,41 +65,46 @@ def check(seller_id: int) -> FssaiCheck:
     except ValueError:
         pass
 
+    level_ok = type_needed != FssaiType.unknown and LEVEL[type_held] >= LEVEL[type_needed]
+
     missing = []
 
     if not has_number:
-        missing.append("FSSAI number is missing.")
+        missing.append("You haven't added your FSSAI number yet.")
     elif not format_ok:
-        missing.append("FSSAI number must contain exactly 14 digits.")
+        missing.append("Your FSSAI number should be exactly 14 digits.")
 
     if type_needed == FssaiType.unknown:
-        missing.append("Annual turnover is missing; required licence type cannot be determined.")
-    elif type_held != type_needed:
-        missing.append(f"Required licence type is {type_needed.value}.")
+        missing.append("Tell us your yearly sales, so we can check which FSSAI type you need.")
+    elif type_held == FssaiType.unknown:
+        missing.append(
+            "We couldn't tell which FSSAI type you hold. Please upload your certificate."
+        )
+    elif not level_ok:
+        missing.append(
+            f"For your yearly sales you need a {NAME[type_needed]}, "
+            f"but you hold a {NAME[type_held]}."
+        )
 
-    if not not_expired:
-        missing.append("FSSAI licence is missing, has an invalid expiry date, or has expired.")
+    if not expiry:
+        missing.append("We don't have your FSSAI expiry date. Please upload your certificate.")
+    elif not not_expired:
+        missing.append(f"Your FSSAI registration expired on {_nice(expiry)}.")
 
-    ok_to_label = (
-        has_number
-        and format_ok
-        and type_needed != FssaiType.unknown
-        and type_held == type_needed
-        and not_expired
-    )
+    ok_to_label = has_number and format_ok and level_ok and not_expired
 
-    if not_expired:
-        guidance = "FSSAI details are valid."
+    if ok_to_label:
+        guidance = "Your FSSAI details are valid."
         if expires_soon:
             guidance += (
-                " Your licence expires within 60 days. Renew it at "
-                + rules["links"]["apply_or_renew"]
+                f" It expires on {_nice(expiry)}, within {rules['expiry_warning_days']} days."
+                " Renew it at " + rules["links"]["apply_or_renew"]
             )
     else:
         guidance = (
-            "Please obtain or renew your FSSAI licence at "
-            + rules["links"]["apply_or_renew"]
-            + ". Labels cannot be generated until the licence is valid."
+            f"Apply or renew on FoSCoS: {rules['links']['apply_or_renew']}\n"
+            f"Free help under PMFME: {rules['links']['pmfme_help']}\n"
+            "Labels stay locked until your FSSAI is valid."
         )
 
     return FssaiCheck(
@@ -99,3 +118,11 @@ def check(seller_id: int) -> FssaiCheck:
         missing=missing,
         guidance=guidance,
     )
+
+
+def _nice(iso: str) -> str:
+    """'2026-03-31' -> '31 Mar 2026'."""
+    try:
+        return date.fromisoformat(iso).strftime("%d %b %Y").lstrip("0")
+    except ValueError:
+        return iso

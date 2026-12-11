@@ -7,6 +7,24 @@ from app.models import NutritionPer100g
 REFERENCE_FILE = Path(__file__).resolve().parents[3] / "data" / "nutrition_reference.json"
 
 
+OIL_DENSITY_G_PER_ML = 0.91  # cooking oils weigh about 0.91 g per ml
+
+
+def to_grams(quantity, unit, key, values=None):
+    """Turn a recipe amount into grams. Returns None if we can't (e.g. 'pcs')."""
+    if unit == "kg":
+        return quantity * 1000
+    if unit == "g":
+        return quantity
+    if unit in ("l", "ml"):
+        density = (values or {}).get("density_g_per_ml")
+        if density is None:
+            density = OIL_DENSITY_G_PER_ML if "oil" in key else 1.0
+        ml = quantity * 1000 if unit == "l" else quantity
+        return ml * density
+    return None
+
+
 def estimate(product_id: int) -> NutritionPer100g:
     """Estimate nutrition per 100 g using verified reference values."""
 
@@ -44,12 +62,7 @@ def estimate(product_id: int) -> NutritionPer100g:
         quantity = ingredient["qty_per_batch"]
         unit = ingredient["unit"].lower()
 
-        if unit == "kg":
-            grams = quantity * 1000
-        elif unit == "g":
-            grams = quantity
-        else:
-            grams = None
+        grams = to_grams(quantity, unit, key, values)
 
         for field in fields:
             value = values.get(field) if isinstance(values, dict) else None

@@ -1,5 +1,5 @@
 import json
-from decimal import ROUND_HALF_UP, Decimal
+from decimal import ROUND_CEILING, ROUND_HALF_UP, Decimal
 
 from app.db import get_conn
 from app.models import CostBreakdown
@@ -61,7 +61,9 @@ def cost_per_pack(pack_size_id: int) -> CostBreakdown:
         total = ingredients_paise + packaging + fuel + labour
 
         margin = Decimal(str(row["margin_percent"]))
-        suggested = money(Decimal(total) * (1 + margin / Decimal("100")))
+        # Suggested minimum price, rounded UP to the next whole rupee (SRS FR-16)
+        raw = Decimal(total) * (1 + margin / Decimal("100"))
+        suggested = int((raw / 100).to_integral_value(rounding=ROUND_CEILING)) * 100
 
         mrp = row["mrp_paise"]
         profit = mrp - total if mrp is not None else None

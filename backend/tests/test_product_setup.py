@@ -107,7 +107,7 @@ def test_add_product_asks_only_what_is_missing_then_price_check(chat):
     assert "suggested min ₹48" in msg.text
     assert "MRP ₹110" in msg.text and "profit ₹70.12" in msg.text
     assert [b.title for b in msg.buttons] == ["Price OK", "Change MRP"]
-    assert "Nutrition" in msg.text and "✓" not in msg.text  # demo IFCT data is incomplete
+    assert "Nutrition" in msg.text and "✓" in msg.text  # IFCT values now filled for demo items
 
     row = lemon_row()
     assert row["shelf_life_days"] == 180

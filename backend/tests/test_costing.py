@@ -79,7 +79,7 @@ def test_cost_per_pack(costing_db):
 
     assert result.ingredients_paise == 3125
     assert result.total_paise == 5725
-    assert result.suggested_min_price_paise == 6870
+    assert result.suggested_min_price_paise == 6900  # ₹68.70 rounded up to ₹69
     assert result.mrp_paise == 12000
     assert result.profit_at_mrp_paise == 6275
 
