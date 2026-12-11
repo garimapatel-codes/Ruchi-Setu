@@ -1,3 +1,4 @@
+
 from fastapi.testclient import TestClient
 
 from app.api import auth
@@ -90,6 +91,7 @@ def test_login_succeeds_with_valid_credentials(monkeypatch):
         "verify_password",
         lambda password, hashed: password == "password123" and hashed == "stored-hash",
     )
+    monkeypatch.setenv("JWT_SECRET", "test-secret-key-for-ci-at-least-32-chars")
 
     response = client.post(
         "/api/auth/login",
