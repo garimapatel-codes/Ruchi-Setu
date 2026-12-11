@@ -88,6 +88,7 @@ def seed() -> None:
             "conversation_state",
             "labels",
             "order_allocations",
+            "order_items",
             "orders",
             "buyers",
             "batches",
