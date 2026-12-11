@@ -3,6 +3,7 @@
 import hashlib
 import secrets
 import sqlite3
+from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
@@ -101,12 +102,13 @@ def get_seller_by_phone(phone: str):
 
     return dict(row)
 
+
 bearer_scheme = HTTPBearer()
 
 
 @router.get("/me")
 def get_current_seller(
-    credentials: HTTPAuthorizationCredentials = Depends(bearer_scheme),
+    credentials: Annotated[HTTPAuthorizationCredentials, Depends(bearer_scheme)],
 ):
     """Return the profile of the seller identified by the access token."""
     try:
@@ -122,8 +124,7 @@ def get_current_seller(
         row = conn.execute(
             """
             SELECT id, name, email, phone, business_name, address
-            FROM sellers
-            WHERE id = ?
+            FROM sellers WHERE id = ?
             """,
             (seller_id,),
         ).fetchone()

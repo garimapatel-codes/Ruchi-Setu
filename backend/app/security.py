@@ -1,7 +1,7 @@
 """Password hashing and JWT helpers."""
 
 import os
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 
 import jwt
 from pwdlib import PasswordHash
@@ -25,13 +25,14 @@ def create_access_token(seller_id: int) -> str:
     if not secret:
         raise RuntimeError("JWT_SECRET is not configured.")
 
-    now = datetime.now(timezone.utc)
+    now = datetime.now(UTC)
     payload = {
         "sub": str(seller_id),
         "iat": now,
         "exp": now + timedelta(hours=24),
     }
     return jwt.encode(payload, secret, algorithm="HS256")
+
 
 def verify_access_token(token: str) -> int:
     """Verify a seller's JWT and return their seller ID."""
