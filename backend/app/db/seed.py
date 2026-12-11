@@ -62,8 +62,10 @@ ING_CHAKLI = [
         "nutrition_key": "urad_dal_flour",
     },
     {
+        # Oil the chakli soaks up while frying. Leftover frying oil is reused,
+        # so it is not counted here (counting it all made the label ~690 kcal).
         "name": "groundnut oil",
-        "qty_per_batch": 1,
+        "qty_per_batch": 0.7,
         "unit": "l",
         "cost_per_unit_paise": 20000,
         "nutrition_key": "groundnut_oil",
@@ -74,6 +76,13 @@ ING_CHAKLI = [
         "unit": "kg",
         "cost_per_unit_paise": 30000,
         "nutrition_key": "sesame_seeds",
+    },
+    {
+        "name": "salt",
+        "qty_per_batch": 0.04,
+        "unit": "kg",
+        "cost_per_unit_paise": 2000,
+        "nutrition_key": "salt",
     },
 ]
 
@@ -135,13 +144,13 @@ def seed() -> None:
 
         c.execute(
             "INSERT INTO products VALUES (2,1,'CHK','Rice Chakli',1,?,?,1,"
-            "'Keep in an airtight container.',45,2500,NULL,1,1,NULL)",
+            "'Keep in an airtight container.',45,3000,NULL,1,1,NULL)",
             (json.dumps(ING_CHAKLI), json.dumps(["sesame"])),
         )
 
         c.execute("INSERT INTO pack_sizes VALUES (1,1,'200 g jar',200,12000,30)")
         c.execute("INSERT INTO pack_sizes VALUES (2,1,'500 g jar',500,26000,12)")
-        c.execute("INSERT INTO pack_sizes VALUES (3,2,'250 g pack',250,9000,10)")
+        c.execute("INSERT INTO pack_sizes VALUES (3,2,'250 g pack',250,9000,12)")
 
         c.executemany(
             "INSERT INTO cost_settings VALUES (?,?,?,?,20)",
