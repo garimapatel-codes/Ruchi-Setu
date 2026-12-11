@@ -1,4 +1,3 @@
-
 """Load demo data so everyone can work without the other parts. Run: python -m app.db.seed"""
 
 import json

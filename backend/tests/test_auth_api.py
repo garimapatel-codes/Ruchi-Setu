@@ -31,6 +31,7 @@ def test_login_returns_401_for_unknown_email(monkeypatch):
     assert response.status_code == 401
     assert response.json()["detail"] == "Invalid email or password."
 
+
 def test_register_rejects_short_password():
     response = client.post(
         "/api/auth/register",
@@ -46,6 +47,7 @@ def test_register_rejects_short_password():
 
     assert response.status_code == 422
 
+
 def test_register_rejects_invalid_email():
     response = client.post(
         "/api/auth/register",
@@ -60,6 +62,7 @@ def test_register_rejects_invalid_email():
     )
 
     assert response.status_code == 422
+
 
 def test_login_succeeds_with_valid_credentials(monkeypatch):
     class FakeCursor:
@@ -82,7 +85,11 @@ def test_login_succeeds_with_valid_credentials(monkeypatch):
             pass
 
     monkeypatch.setattr(auth, "get_conn", lambda: FakeConnection())
-    monkeypatch.setattr(auth, "verify_password", lambda password, hashed: password == "password123" and hashed == "stored-hash")
+    monkeypatch.setattr(
+        auth,
+        "verify_password",
+        lambda password, hashed: password == "password123" and hashed == "stored-hash",
+    )
 
     response = client.post(
         "/api/auth/login",
