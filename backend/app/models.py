@@ -68,11 +68,13 @@ class InboundMessage(BaseModel):
     phone: str
     channel: Channel = Channel.whatsapp
     kind: InboundKind
+    message_id: str | None = None
     text: str | None = None
     media_id: str | None = None
     contact_name: str | None = None
     contact_phone: str | None = None
     button_payload: str | None = None
+    button_title: str | None = None
     received_at: str
 
 

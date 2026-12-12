@@ -134,3 +134,13 @@ CREATE TABLE IF NOT EXISTS messages (
     media_id    TEXT,
     created_at  TEXT NOT NULL
 );
+
+-- Deduplication and processing status for incoming WhatsApp webhooks.
+CREATE TABLE IF NOT EXISTS webhook_events (
+    message_id  TEXT PRIMARY KEY,
+    phone       TEXT NOT NULL,
+    status      TEXT NOT NULL,                      -- pending | processed | failed
+    error       TEXT,
+    created_at  TEXT NOT NULL,
+    updated_at  TEXT NOT NULL
+);

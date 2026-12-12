@@ -32,6 +32,7 @@ def test_parse_text_message():
     message = messages[0]
     assert message.phone == "919876543210"
     assert message.kind == InboundKind.text
+    assert message.message_id == "wamid.test123"
     assert message.text == "Hi, I want to place an order"
 
 
@@ -70,6 +71,7 @@ def test_parse_button_reply():
     assert message.phone == "919876543210"
     assert message.kind == InboundKind.button
     assert message.button_payload == "YES:42"
+    assert message.button_title == "Yes"
 
 
 def test_parse_image_message():
@@ -147,3 +149,24 @@ def test_parse_contact_card():
     assert message.kind == InboundKind.contacts
     assert message.contact_name == "Asha Patel"
     assert message.contact_phone == "919812345678"
+
+
+def test_parse_ignores_status_notifications_and_unknown_types():
+    payload = {
+        "entry": [
+            {
+                "changes": [
+                    {
+                        "value": {
+                            "statuses": [{"id": "wamid.status1", "status": "delivered"}],
+                            "messages": [
+                                {"from": "919876543210", "id": "wamid.u1", "type": "sticker"}
+                            ],
+                        }
+                    }
+                ]
+            }
+        ]
+    }
+
+    assert parse_webhook(payload) == []

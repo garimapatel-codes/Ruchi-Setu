@@ -5,6 +5,7 @@ from datetime import UTC, datetime, timedelta
 
 import jwt
 from pwdlib import PasswordHash
+from pwdlib.exceptions import UnknownHashError
 
 _password_hash = PasswordHash.recommended()
 
@@ -16,7 +17,10 @@ def hash_password(password: str) -> str:
 
 def verify_password(password: str, password_hash: str) -> bool:
     """Check a password against its stored hash."""
-    return _password_hash.verify(password, password_hash)
+    try:
+        return _password_hash.verify(password, password_hash)
+    except UnknownHashError:
+        return False
 
 
 def create_access_token(seller_id: int) -> str:

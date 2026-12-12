@@ -1,3 +1,6 @@
+from datetime import UTC, datetime, timedelta
+
+import jwt
 import pytest
 
 from app.security import (
@@ -35,3 +38,21 @@ def test_invalid_access_token_is_rejected(monkeypatch):
 
     with pytest.raises(ValueError, match="Invalid or expired access token"):
         verify_access_token("not-a-valid-token")
+
+
+def test_expired_access_token_is_rejected(monkeypatch):
+    secret = "test-secret-for-unit-tests-long-enough"
+    monkeypatch.setenv("JWT_SECRET", secret)
+
+    expired = jwt.encode(
+        {"sub": "42", "exp": datetime.now(UTC) - timedelta(minutes=5)},
+        secret,
+        algorithm="HS256",
+    )
+
+    with pytest.raises(ValueError, match="Invalid or expired access token"):
+        verify_access_token(expired)
+
+
+def test_unknown_hash_format_returns_false():
+    assert not verify_password("any-password", "DEMO_ONLY_NOT_A_REAL_PASSWORD_HASH")

@@ -336,3 +336,75 @@ def test_photo_before_media_download_exists(fakes, monkeypatch):
     monkeypatch.setattr(router, "download_media", not_ready)
     out = router.handle_message(photo())
     assert "website" in out[0].text
+
+
+def test_approve_uses_persisted_labels_when_ctx_lacks_pdfs(fakes, tmp_path):
+    order_id = place_order(fakes)
+    router.handle_message(tap(f"YES:{order_id}"))
+
+    # Clear pdfs from conversation_state context (simulating state reset or API approval)
+    store.set_state(SELLER, router.AWAITING_APPROVE, {"order_id": order_id})
+
+    pdf_file = tmp_path / "label.pdf"
+    pdf_file.write_bytes(b"%PDF-1.4")
+
+    with db_conn.get_conn() as conn:
+        item_ids = [
+            r["id"]
+            for r in conn.execute(
+                "SELECT id FROM order_items WHERE order_id = ? ORDER BY id", (order_id,)
+            ).fetchall()
+        ]
+        # Insert two rows pointing to the same PDF to also verify deduplication
+        conn.execute(
+            "INSERT INTO labels (order_item_id, batch_id, pdf_path, qr_url, created_at) "
+            "VALUES (?, 1, ?, 'http://localhost/p/1', '2026-12-10T10:00:00')",
+            (item_ids[0], str(pdf_file)),
+        )
+        conn.execute(
+            "INSERT INTO labels (order_item_id, batch_id, pdf_path, qr_url, created_at) "
+            "VALUES (?, 4, ?, 'http://localhost/p/2', '2026-12-10T10:00:00')",
+            (item_ids[1], str(pdf_file)),
+        )
+
+    out = router.handle_message(tap(f"APPROVE:{order_id}"))
+    docs = [m for m in out if m.to == RAMESH and m.kind == OutboundKind.document]
+    assert len(docs) == 1
+    assert docs[0].document_path == str(pdf_file)
+    assert store.order(order_id, 1)["status"] == "approved"
+
+
+def test_approve_skips_missing_persisted_pdf_files_safely(fakes, tmp_path):
+    order_id = place_order(fakes)
+    router.handle_message(tap(f"YES:{order_id}"))
+
+    missing_pdf = tmp_path / "deleted.pdf"
+    with db_conn.get_conn() as conn:
+        item_id = conn.execute(
+            "SELECT id FROM order_items WHERE order_id = ? LIMIT 1", (order_id,)
+        ).fetchone()["id"]
+        conn.execute(
+            "INSERT INTO labels (order_item_id, batch_id, pdf_path, qr_url, created_at) "
+            "VALUES (?, 1, ?, 'http://localhost/p/1', '2026-12-10T10:00:00')",
+            (item_id, str(missing_pdf)),
+        )
+
+    out = router.handle_message(tap(f"APPROVE:{order_id}"))
+    buyer_msgs = [m for m in out if m.to == RAMESH]
+    assert len(buyer_msgs) == 1
+    assert buyer_msgs[0].kind == OutboundKind.text
+    assert out[-1].to == SELLER and "Sent to Ramesh Stores" in out[-1].text
+    assert store.order(order_id, 1)["status"] == "approved"
+
+
+def test_approve_with_no_labels_still_notifies_buyer_and_seller(fakes):
+    order_id = place_order(fakes)
+    router.handle_message(tap(f"YES:{order_id}"))
+    store.set_state(SELLER, router.AWAITING_APPROVE, {"order_id": order_id})
+
+    out = router.handle_message(tap(f"APPROVE:{order_id}"))
+    buyer_msgs = [m for m in out if m.to == RAMESH]
+    assert len(buyer_msgs) == 1
+    assert buyer_msgs[0].kind == OutboundKind.text
+    assert out[-1].to == SELLER and "Sent to Ramesh Stores" in out[-1].text
+    assert store.order(order_id, 1)["status"] == "approved"

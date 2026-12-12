@@ -1,40 +1,96 @@
 """Seller API routes."""
 
-import hashlib
-import secrets
 import sqlite3
-from typing import Annotated
+from datetime import date
 
-from fastapi import APIRouter, Depends, HTTPException
-from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
-from pydantic import BaseModel
+from fastapi import APIRouter, HTTPException
+from pydantic import BaseModel, EmailStr, Field, field_validator
 
+from app.api.deps import Seller
 from app.db.conn import get_conn
-from app.security import verify_access_token
+from app.models import FssaiType
+from app.security import hash_password
+from app.tools import fssai
 
 router = APIRouter(prefix="/api/seller", tags=["seller"])
 
+_FSSAI_TRIGGER_FIELDS = frozenset(
+    {"annual_turnover_paise", "fssai_number", "fssai_type", "fssai_valid_until"}
+)
+_UPDATABLE_COLUMNS = frozenset(
+    {
+        "name",
+        "business_name",
+        "address",
+        "annual_turnover_paise",
+        "customer_care",
+        "fssai_number",
+        "fssai_type",
+        "fssai_valid_until",
+    }
+)
+
 
 class SellerCreate(BaseModel):
-    name: str
-    phone: str
-    address: str
-    email: str
-    password: str
-    business_name: str
+    name: str = Field(min_length=1)
+    phone: str = Field(min_length=1)
+    address: str = Field(min_length=1)
+    email: EmailStr
+    password: str = Field(min_length=8)
+    business_name: str = Field(min_length=1)
     annual_turnover_paise: int | None = None
     customer_care: str | None = None
 
 
-def hash_password(password: str) -> str:
-    salt = secrets.token_bytes(16)
-    hashed = hashlib.pbkdf2_hmac(
-        "sha256",
-        password.encode(),
-        salt,
-        600000,
-    )
-    return f"{salt.hex()}${hashed.hex()}"
+class SellerUpdate(BaseModel):
+    name: str | None = None
+    business_name: str | None = None
+    address: str | None = None
+    annual_turnover_paise: int | None = Field(default=None, ge=0)
+    customer_care: str | None = Field(default=None, max_length=32)
+    fssai_number: str | None = Field(default=None, pattern=r"^\d{14}$")
+    fssai_type: FssaiType | None = None
+    fssai_valid_until: str | None = None
+
+    @field_validator("name", "business_name", "address")
+    @classmethod
+    def _non_empty_text(cls, value: str | None) -> str | None:
+        if value is None:
+            return None
+        cleaned = value.strip()
+        if not cleaned:
+            raise ValueError("Field must not be empty.")
+        return cleaned
+
+    @field_validator("fssai_valid_until")
+    @classmethod
+    def _valid_iso_date(cls, value: str | None) -> str | None:
+        if value is None:
+            return None
+        try:
+            date.fromisoformat(value)
+        except ValueError as exc:
+            raise ValueError("fssai_valid_until must be a valid ISO date (YYYY-MM-DD).") from exc
+        if len(value) != 10:
+            raise ValueError("fssai_valid_until must use YYYY-MM-DD format.")
+        return value
+
+
+def _seller_me_response(seller) -> dict:
+    return {
+        "id": seller["id"],
+        "name": seller["name"],
+        "email": seller["email"],
+        "phone": seller["phone"],
+        "business_name": seller["business_name"],
+        "address": seller["address"],
+        "annual_turnover_paise": seller["annual_turnover_paise"],
+        "fssai_number": seller["fssai_number"],
+        "fssai_type": seller["fssai_type"],
+        "fssai_valid_until": seller["fssai_valid_until"],
+        "fssai_verified": seller["fssai_verified"],
+        "customer_care": seller["customer_care"],
+    }
 
 
 @router.post("")
@@ -84,52 +140,52 @@ def create_seller(seller: SellerCreate) -> dict:
 
 
 @router.get("")
-def get_seller_by_phone(phone: str):
-    """Look up a seller using their phone number."""
+def get_seller_by_phone(phone: str, seller: Seller) -> dict:
+    """Look up the authenticated seller using their phone number."""
+    if phone != seller["phone"]:
+        raise HTTPException(status_code=403, detail="Access denied.")
 
-    with get_conn() as conn:
-        row = conn.execute(
-            """
-            SELECT id, name, phone, address, email, business_name,
-                   annual_turnover_paise, customer_care
-            FROM sellers WHERE phone = ?
-            """,
-            (phone,),
-        ).fetchone()
-
-    if row is None:
-        raise HTTPException(status_code=404, detail="Seller not found.")
-
-    return dict(row)
-
-
-bearer_scheme = HTTPBearer()
+    return {
+        "id": seller["id"],
+        "name": seller["name"],
+        "phone": seller["phone"],
+        "address": seller["address"],
+        "email": seller["email"],
+        "business_name": seller["business_name"],
+        "annual_turnover_paise": seller["annual_turnover_paise"],
+        "customer_care": seller["customer_care"],
+    }
 
 
 @router.get("/me")
-def get_current_seller(
-    credentials: Annotated[HTTPAuthorizationCredentials, Depends(bearer_scheme)],
-):
+def get_current_seller(seller: Seller) -> dict:
     """Return the profile of the seller identified by the access token."""
-    try:
-        seller_id = verify_access_token(credentials.credentials)
-    except ValueError as exc:
-        raise HTTPException(
-            status_code=401,
-            detail="Invalid or expired access token.",
-            headers={"WWW-Authenticate": "Bearer"},
-        ) from exc
+    return _seller_me_response(seller)
+
+
+@router.patch("/me")
+def update_current_seller(body: SellerUpdate, seller: Seller) -> dict:
+    """Update allowed profile fields for the authenticated seller."""
+    updates = {
+        k: (v.value if isinstance(v, FssaiType) else v)
+        for k, v in body.model_dump(exclude_unset=True).items()
+        if k in _UPDATABLE_COLUMNS
+    }
+
+    if updates:
+        assignments = ", ".join(f"{col} = ?" for col in updates)
+        params = [*updates.values(), seller["id"]]
+        with get_conn() as conn:
+            conn.execute(f"UPDATE sellers SET {assignments} WHERE id = ?", params)
+
+        if updates.keys() & _FSSAI_TRIGGER_FIELDS:
+            check = fssai.check(seller["id"])
+            with get_conn() as conn:
+                conn.execute(
+                    "UPDATE sellers SET fssai_verified = ? WHERE id = ?",
+                    (int(check.ok_to_label), seller["id"]),
+                )
 
     with get_conn() as conn:
-        row = conn.execute(
-            """
-            SELECT id, name, email, phone, business_name, address
-            FROM sellers WHERE id = ?
-            """,
-            (seller_id,),
-        ).fetchone()
-
-    if row is None:
-        raise HTTPException(status_code=404, detail="Seller not found.")
-
-    return dict(row)
+        row = conn.execute("SELECT * FROM sellers WHERE id = ?", (seller["id"],)).fetchone()
+    return _seller_me_response(row)

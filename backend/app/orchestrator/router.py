@@ -6,6 +6,7 @@ Sellers register on the website first; product setup by chat comes later.
 
 import os
 from datetime import date
+from pathlib import Path
 
 from app.agents import read_certificate, run_intake
 from app.agents.intake import normalise_phone
@@ -355,7 +356,16 @@ def _approve(seller, phone: str, order, ctx: dict) -> list[OutboundMessage]:
     buyer = store.buyer(order["buyer_id"])
     stories = [li["story"] for li in store.order_lines(order_id) if li["story"]]
     note = say("buyer_note", buyer=buyer["name"], seller=seller["name"], story="\n".join(stories))
-    pdfs = ctx.get("pdfs", []) if ctx.get("order_id") == order_id else []
+    db_labels = store.order_labels(order_id)
+    if db_labels:
+        pdfs = [
+            row["pdf_path"]
+            for row in db_labels
+            if row["pdf_path"] and Path(row["pdf_path"]).is_file()
+        ]
+    else:
+        pdfs = ctx.get("pdfs", []) if ctx.get("order_id") == order_id else []
+    pdfs = list(dict.fromkeys(p for p in pdfs if p))
     return [
         _text(buyer["phone"], note.strip(), buyer=True),
         *[_doc(buyer["phone"], p, "Product label", buyer=True) for p in pdfs],

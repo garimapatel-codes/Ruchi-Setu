@@ -3,21 +3,28 @@
 Run from backend/:  uvicorn app.main:app --reload
 """
 
+import hashlib
+import hmac
+import json
 import logging
 import os
+import sqlite3
+from datetime import UTC, datetime
 
 from dotenv import load_dotenv
-from fastapi import FastAPI, HTTPException, Query, Request
+from fastapi import BackgroundTasks, FastAPI, HTTPException, Query, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import PlainTextResponse
 
 from app.api import auth, fssai, orders, products, public, stock
 from app.api.sellers import router as sellers_router
-from app.db import init_db
+from app.db import get_conn, init_db
+from app.models import InboundMessage, OutboundMessage
 
 load_dotenv()
 
 logging.basicConfig(level=logging.INFO)
+log = logging.getLogger(__name__)
 app = FastAPI(title="Ruchi-Setu")
 
 app.add_middleware(
@@ -55,19 +62,115 @@ def verify_webhook(
     challenge: str = Query(alias="hub.challenge"),
 ) -> str:
     """Meta calls this once when you register the webhook URL."""
-    if mode == "subscribe" and token == os.getenv("WHATSAPP_VERIFY_TOKEN"):
+    verify_token = os.getenv("WHATSAPP_VERIFY_TOKEN")
+    if verify_token and mode == "subscribe" and token == verify_token:
         return challenge
     raise HTTPException(status_code=403)
 
 
-@app.post("/webhook")
-async def receive_webhook(request: Request) -> dict:
-    """Meta posts every incoming message here. Always return 200 quickly."""
-    from app.orchestrator import handle_message
-    from app.whatsapp import parse_webhook, send
+def _verify_signature(raw_body: bytes, signature_header: str | None) -> bool:
+    app_secret = os.getenv("WHATSAPP_APP_SECRET")
+    if not app_secret:
+        return True
+    if not signature_header or not signature_header.startswith("sha256="):
+        return False
+    expected = (
+        "sha256="
+        + hmac.new(
+            app_secret.encode("utf-8"),
+            raw_body,
+            hashlib.sha256,
+        ).hexdigest()
+    )
+    return hmac.compare_digest(expected, signature_header)
 
-    payload = await request.json()
-    for msg in parse_webhook(payload):
-        for out in handle_message(msg):
-            send(out)
+
+def _now_iso() -> str:
+    return datetime.now(UTC).isoformat(timespec="seconds")
+
+
+def _record_inbound(msg: InboundMessage) -> bool:
+    """Persist inbound message and deduplicate by message_id. Returns False if duplicate."""
+    now = _now_iso()
+    body = msg.text or msg.button_payload or msg.contact_phone or msg.contact_name
+    with get_conn() as conn:
+        if msg.message_id:
+            try:
+                conn.execute(
+                    """
+                    INSERT INTO webhook_events (message_id, phone, status, created_at, updated_at)
+                    VALUES (?, ?, 'pending', ?, ?)
+                    """,
+                    (msg.message_id, msg.phone, now, now),
+                )
+            except sqlite3.IntegrityError:
+                return False
+        conn.execute(
+            """
+            INSERT INTO messages (direction, channel, phone, kind, body, media_id, created_at)
+            VALUES ('in', ?, ?, ?, ?, ?, ?)
+            """,
+            (msg.channel.value, msg.phone, msg.kind.value, body, msg.media_id, now),
+        )
+    return True
+
+
+def _record_outbound(out: OutboundMessage) -> None:
+    body = out.text or out.caption or out.document_path
+    with get_conn() as conn:
+        conn.execute(
+            """
+            INSERT INTO messages (direction, channel, phone, kind, body, media_id, created_at)
+            VALUES ('out', 'whatsapp', ?, ?, ?, NULL, ?)
+            """,
+            (out.to, out.kind.value, body, _now_iso()),
+        )
+
+
+def _update_webhook_status(message_id: str | None, status: str, error: str | None = None) -> None:
+    if not message_id:
+        return
+    with get_conn() as conn:
+        conn.execute(
+            "UPDATE webhook_events SET status = ?, error = ?, updated_at = ? WHERE message_id = ?",
+            (status, error, _now_iso(), message_id),
+        )
+
+
+def _process_messages(messages: list[InboundMessage]) -> None:
+    from app.orchestrator import handle_message
+    from app.whatsapp import send
+
+    for msg in messages:
+        try:
+            for out in handle_message(msg):
+                send(out)
+                _record_outbound(out)
+            _update_webhook_status(msg.message_id, "processed")
+        except Exception as exc:  # noqa: BLE001 - log and mark failed without crashing worker
+            log.exception("Failed processing WhatsApp message %s", msg.message_id)
+            _update_webhook_status(msg.message_id, "failed", str(exc))
+
+
+@app.post("/webhook")
+async def receive_webhook(request: Request, background_tasks: BackgroundTasks) -> dict:
+    """Meta posts every incoming message here. Always return 200 quickly."""
+    from app.whatsapp import parse_webhook
+
+    raw_body = await request.body()
+    if not _verify_signature(raw_body, request.headers.get("X-Hub-Signature-256")):
+        raise HTTPException(status_code=403, detail="Invalid webhook signature.")
+
+    try:
+        payload = json.loads(raw_body.decode("utf-8"))
+    except (UnicodeDecodeError, json.JSONDecodeError) as exc:
+        raise HTTPException(status_code=400, detail="Invalid JSON payload.") from exc
+
+    if not isinstance(payload, dict):
+        raise HTTPException(status_code=400, detail="Webhook payload must be a JSON object.")
+
+    accepted = [msg for msg in parse_webhook(payload) if _record_inbound(msg)]
+    if accepted:
+        background_tasks.add_task(_process_messages, accepted)
+
     return {"ok": True}

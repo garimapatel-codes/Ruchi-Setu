@@ -7,12 +7,15 @@ Replies meant for the seller come back as JSON; messages for buyers are sent on 
 
 import logging
 from datetime import datetime
+from pathlib import Path
 
 from fastapi import APIRouter, HTTPException, Query
+from fastapi.responses import FileResponse
 from pydantic import BaseModel, model_validator
 
 from app.api.deps import Seller
 from app.db import get_conn
+from app.labels import label as label_mod
 from app.models import InboundKind, InboundMessage, OutboundMessage
 from app.orchestrator import handle_message
 from app.whatsapp import send
@@ -146,3 +149,44 @@ def _own(order_id: int, seller) -> None:
         ).fetchone()
     if row is None:
         raise HTTPException(404, "Order not found.")
+
+
+@router.get("/labels/{label_id}/pdf")
+def download_label_pdf(label_id: int, seller: Seller) -> FileResponse:
+    """Download the generated PDF for one label owned by the authenticated seller."""
+    with get_conn() as conn:
+        row = conn.execute(
+            """
+            SELECT l.id, l.pdf_path, o.seller_id
+            FROM labels l
+            JOIN order_items oi ON oi.id = l.order_item_id
+            JOIN orders o ON o.id = oi.order_id
+            WHERE l.id = ?
+            """,
+            (label_id,),
+        ).fetchone()
+
+    if row is None:
+        raise HTTPException(404, "Label not found.")
+    if row["seller_id"] != seller["id"]:
+        raise HTTPException(403, "Access denied.")
+
+    raw_path = row["pdf_path"]
+    if not raw_path or not isinstance(raw_path, str):
+        raise HTTPException(404, "Label file not found.")
+
+    labels_root = label_mod.LABELS_DIR.resolve()
+    try:
+        pdf_path = Path(raw_path).resolve()
+    except OSError as exc:
+        raise HTTPException(404, "Label file not found.") from exc
+
+    if (
+        not pdf_path.is_relative_to(labels_root)
+        or pdf_path == labels_root
+        or pdf_path.suffix.lower() != ".pdf"
+        or not pdf_path.is_file()
+    ):
+        raise HTTPException(404, "Label file not found.")
+
+    return FileResponse(path=pdf_path, media_type="application/pdf", filename=pdf_path.name)

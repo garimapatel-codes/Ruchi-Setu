@@ -4,61 +4,84 @@ from app.models import InboundKind, InboundMessage
 
 
 def parse_webhook(payload: dict) -> list[InboundMessage]:
-    """Parse incoming WhatsApp text and interactive button replies."""
+    """Parse incoming WhatsApp text, image, contacts, and interactive button replies."""
+    if not isinstance(payload, dict):
+        return []
+
     messages: list[InboundMessage] = []
 
-    for entry in payload.get("entry", []):
-        for change in entry.get("changes", []):
-            value = change.get("value", {})
+    for entry in payload.get("entry") or []:
+        if not isinstance(entry, dict):
+            continue
+        for change in entry.get("changes") or []:
+            if not isinstance(change, dict):
+                continue
+            value = change.get("value") or {}
+            if not isinstance(value, dict):
+                continue
 
-            for item in value.get("messages", []):
+            for item in value.get("messages") or []:
+                if not isinstance(item, dict):
+                    continue
+
+                phone = item.get("from")
+                if not phone:
+                    continue
+
                 message_type = item.get("type")
+                message_id = item.get("id")
 
                 timestamp = item.get("timestamp")
-                received_at = (
-                    datetime.fromtimestamp(int(timestamp), tz=UTC).isoformat()
-                    if timestamp
-                    else datetime.now(UTC).isoformat()
-                )
+                try:
+                    received_at = (
+                        datetime.fromtimestamp(int(timestamp), tz=UTC).isoformat()
+                        if timestamp
+                        else datetime.now(UTC).isoformat()
+                    )
+                except (TypeError, ValueError):
+                    received_at = datetime.now(UTC).isoformat()
 
                 if message_type == "text":
                     messages.append(
                         InboundMessage(
-                            phone=item["from"],
+                            phone=phone,
                             kind=InboundKind.text,
-                            text=item.get("text", {}).get("body"),
+                            message_id=message_id,
+                            text=(item.get("text") or {}).get("body"),
                             received_at=received_at,
                         )
                     )
 
                 elif message_type == "image":
-                    image = item.get("image", {})
+                    image = item.get("image") or {}
                     media_id = image.get("id")
 
                     if media_id:
                         messages.append(
                             InboundMessage(
-                                phone=item["from"],
+                                phone=phone,
                                 kind=InboundKind.image,
+                                message_id=message_id,
                                 media_id=media_id,
                                 received_at=received_at,
                             )
                         )
                 elif message_type == "contacts":
-                    contacts = item.get("contacts", [])
+                    contacts = item.get("contacts") or []
 
-                    if contacts:
+                    if contacts and isinstance(contacts[0], dict):
                         contact = contacts[0]
-                        profile = contact.get("name", {})
-                        phones = contact.get("phones", [])
+                        profile = contact.get("name") or {}
+                        phones = contact.get("phones") or []
                         contact_phone = (
                             phones[0].get("phone") or phones[0].get("wa_id") if phones else None
                         )
 
                         messages.append(
                             InboundMessage(
-                                phone=item["from"],
+                                phone=phone,
                                 kind=InboundKind.contacts,
+                                message_id=message_id,
                                 contact_name=profile.get("formatted_name"),
                                 contact_phone=contact_phone,
                                 received_at=received_at,
@@ -66,14 +89,16 @@ def parse_webhook(payload: dict) -> list[InboundMessage]:
                         )
 
                 elif message_type == "interactive":
-                    interactive = item.get("interactive", {})
+                    interactive = item.get("interactive") or {}
                     if interactive.get("type") == "button_reply":
-                        button_reply = interactive.get("button_reply", {})
+                        button_reply = interactive.get("button_reply") or {}
                         messages.append(
                             InboundMessage(
-                                phone=item["from"],
+                                phone=phone,
                                 kind=InboundKind.button,
+                                message_id=message_id,
                                 button_payload=button_reply.get("id"),
+                                button_title=button_reply.get("title"),
                                 received_at=received_at,
                             )
                         )
