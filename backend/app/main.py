@@ -7,20 +7,18 @@ import logging
 import os
 
 from dotenv import load_dotenv
-load_dotenv()
 from fastapi import FastAPI, HTTPException, Query, Request
+from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import PlainTextResponse
 
+from app.api import auth, fssai, orders, products, public, stock
 from app.api.sellers import router as sellers_router
 from app.db import init_db
 
-from app.api import auth
-
+load_dotenv()
 
 logging.basicConfig(level=logging.INFO)
 app = FastAPI(title="Ruchi-Setu")
-
-from fastapi.middleware.cors import CORSMiddleware
 
 app.add_middleware(
     CORSMiddleware,
@@ -34,8 +32,10 @@ app.add_middleware(
 )
 
 app.include_router(sellers_router)
-
 app.include_router(auth.router)
+# Website API (products, stock, orders, FSSAI) and the public QR batch page
+for _module in (products, stock, orders, fssai, public):
+    app.include_router(_module.router)
 
 
 @app.on_event("startup")

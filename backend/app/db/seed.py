@@ -1,9 +1,12 @@
-
 """Load demo data so everyone can work without the other parts. Run: python -m app.db.seed"""
 
 import json
 
 from app.db import get_conn, init_db
+from app.security import hash_password
+
+# Demo login for the website: lakshmi@example.com / demo1234 (demo data only)
+DEMO_PASSWORD = "demo1234"
 
 ING_MANGO = [
     {
@@ -13,22 +16,74 @@ ING_MANGO = [
         "cost_per_unit_paise": 6000,
         "nutrition_key": "raw_mango",
     },
-    {"name": "mustard oil", "qty_per_batch": 1.5, "unit": "l", "cost_per_unit_paise": 18000},
-    {"name": "salt", "qty_per_batch": 0.5, "unit": "kg", "cost_per_unit_paise": 2500},
+    {
+        "name": "mustard oil",
+        "qty_per_batch": 1.5,
+        "unit": "l",
+        "cost_per_unit_paise": 18000,
+        "nutrition_key": "mustard_oil",
+    },
+    {
+        "name": "salt",
+        "qty_per_batch": 0.5,
+        "unit": "kg",
+        "cost_per_unit_paise": 2500,
+        "nutrition_key": "salt",
+    },
     {
         "name": "red chilli powder",
         "qty_per_batch": 0.25,
         "unit": "kg",
         "cost_per_unit_paise": 40000,
+        "nutrition_key": "red_chilli_powder",
     },
-    {"name": "mustard seeds", "qty_per_batch": 0.25, "unit": "kg", "cost_per_unit_paise": 12000},
+    {
+        "name": "mustard seeds",
+        "qty_per_batch": 0.25,
+        "unit": "kg",
+        "cost_per_unit_paise": 12000,
+        "nutrition_key": "mustard_seeds",
+    },
 ]
 
 ING_CHAKLI = [
-    {"name": "rice flour", "qty_per_batch": 2, "unit": "kg", "cost_per_unit_paise": 6000},
-    {"name": "urad dal flour", "qty_per_batch": 0.5, "unit": "kg", "cost_per_unit_paise": 14000},
-    {"name": "groundnut oil", "qty_per_batch": 1, "unit": "l", "cost_per_unit_paise": 20000},
-    {"name": "sesame seeds", "qty_per_batch": 0.1, "unit": "kg", "cost_per_unit_paise": 30000},
+    {
+        "name": "rice flour",
+        "qty_per_batch": 2,
+        "unit": "kg",
+        "cost_per_unit_paise": 6000,
+        "nutrition_key": "rice_flour",
+    },
+    {
+        "name": "urad dal flour",
+        "qty_per_batch": 0.5,
+        "unit": "kg",
+        "cost_per_unit_paise": 14000,
+        "nutrition_key": "urad_dal_flour",
+    },
+    {
+        # Oil the chakli soaks up while frying. Leftover frying oil is reused,
+        # so it is not counted here (counting it all made the label ~690 kcal).
+        "name": "groundnut oil",
+        "qty_per_batch": 0.7,
+        "unit": "l",
+        "cost_per_unit_paise": 20000,
+        "nutrition_key": "groundnut_oil",
+    },
+    {
+        "name": "sesame seeds",
+        "qty_per_batch": 0.1,
+        "unit": "kg",
+        "cost_per_unit_paise": 30000,
+        "nutrition_key": "sesame_seeds",
+    },
+    {
+        "name": "salt",
+        "qty_per_batch": 0.04,
+        "unit": "kg",
+        "cost_per_unit_paise": 2000,
+        "nutrition_key": "salt",
+    },
 ]
 
 
@@ -42,6 +97,7 @@ def seed() -> None:
             "conversation_state",
             "labels",
             "order_allocations",
+            "order_items",
             "orders",
             "buyers",
             "batches",
@@ -52,7 +108,6 @@ def seed() -> None:
         ]:
             c.execute(f"DELETE FROM {t}")
 
-        # Insert demo seller with all 14 columns
         c.execute(
             """
             INSERT INTO sellers (
@@ -67,14 +122,14 @@ def seed() -> None:
                 1,
                 "Lakshmi Home Foods",
                 "919900000001",
-                "12, 3rd Cross, Hubballi, Karnataka 580020",
+                "12 Gandhi Road, Vidya Nagar, Hubballi, Karnataka - 580021",
                 "lakshmi@example.com",
-                "DEMO_ONLY_NOT_A_REAL_PASSWORD_HASH",
+                hash_password(DEMO_PASSWORD),
                 "Lakshmi Home Foods",
                 80000000,
-                "21226999000123",
+                "21225017000421",  # matches data/demo/lakshmi-cert-valid.png
                 "basic_registration",
-                "2028-03-31",
+                "2027-03-31",
                 1,
                 None,
                 "919900000001",
@@ -89,13 +144,13 @@ def seed() -> None:
 
         c.execute(
             "INSERT INTO products VALUES (2,1,'CHK','Rice Chakli',1,?,?,1,"
-            "'Keep in an airtight container.',45,2500,NULL,1,1,NULL)",
+            "'Keep in an airtight container.',45,3000,NULL,1,1,NULL)",
             (json.dumps(ING_CHAKLI), json.dumps(["sesame"])),
         )
 
         c.execute("INSERT INTO pack_sizes VALUES (1,1,'200 g jar',200,12000,30)")
         c.execute("INSERT INTO pack_sizes VALUES (2,1,'500 g jar',500,26000,12)")
-        c.execute("INSERT INTO pack_sizes VALUES (3,2,'250 g pack',250,9000,10)")
+        c.execute("INSERT INTO pack_sizes VALUES (3,2,'250 g pack',250,9000,12)")
 
         c.executemany(
             "INSERT INTO cost_settings VALUES (?,?,?,?,20)",
@@ -131,8 +186,8 @@ def seed() -> None:
         c.executemany(
             "INSERT INTO order_items VALUES (?,?,?,?,?,?)",
             [
-                (1, 1, 1, 1, 24, 12000),  # 24 x mango 200 g at MRP
-                (2, 1, 2, 3, 10, 8500),  # 10 x chakli, billed below MRP
+                (1, 1, 1, 1, 24, 12000),
+                (2, 1, 2, 3, 10, 8500),
                 (3, 2, 2, 3, 15, 9000),
             ],
         )
