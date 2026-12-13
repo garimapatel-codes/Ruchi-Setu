@@ -1,11 +1,14 @@
-"""Load demo data so everyone can work without the other parts. Run: python -m app.db.seed"""
+"""Load demo data so everyone can work without the other parts.
+Run: python -m app.db.seed
+"""
 
 import json
 
 from app.db import get_conn, init_db
 from app.security import hash_password
+from app.tools.stock import reserve
 
-# Demo login for the website: lakshmi@example.com / demo1234 (demo data only)
+# Demo login: lakshmi@example.com / demo1234
 DEMO_PASSWORD = "demo1234"
 
 ING_MANGO = [
@@ -62,8 +65,6 @@ ING_CHAKLI = [
         "nutrition_key": "urad_dal_flour",
     },
     {
-        # Oil the chakli soaks up while frying. Leftover frying oil is reused,
-        # so it is not counted here (counting it all made the label ~690 kcal).
         "name": "groundnut oil",
         "qty_per_batch": 0.7,
         "unit": "l",
@@ -86,12 +87,44 @@ ING_CHAKLI = [
     },
 ]
 
+ING_PEANUT_MIX = [
+    {
+        "name": "peanuts",
+        "qty_per_batch": 2,
+        "unit": "kg",
+        "cost_per_unit_paise": 12000,
+        "nutrition_key": "peanuts",
+    },
+    {
+        "name": "red chilli powder",
+        "qty_per_batch": 0.1,
+        "unit": "kg",
+        "cost_per_unit_paise": 40000,
+        "nutrition_key": "red_chilli_powder",
+    },
+    {
+        "name": "salt",
+        "qty_per_batch": 0.05,
+        "unit": "kg",
+        "cost_per_unit_paise": 2500,
+        "nutrition_key": "salt",
+    },
+    {
+        "name": "turmeric",
+        "qty_per_batch": 0.05,
+        "unit": "kg",
+        "cost_per_unit_paise": 20000,
+        "nutrition_key": "turmeric",
+    },
+]
+
 
 def seed() -> None:
-    """Wipe and insert one seller, two products, a few batches, buyers and orders."""
+    """Wipe and insert demo sellers, products, batches, buyers and orders."""
     init_db()
 
     with get_conn() as c:
+        # Demo-only reset. Never run this against real seller data.
         for t in [
             "messages",
             "conversation_state",
@@ -108,6 +141,7 @@ def seed() -> None:
         ]:
             c.execute(f"DELETE FROM {t}")
 
+        # Seller 1: valid FSSAI registration.
         c.execute(
             """
             INSERT INTO sellers (
@@ -127,7 +161,7 @@ def seed() -> None:
                 hash_password(DEMO_PASSWORD),
                 "Lakshmi Home Foods",
                 80000000,
-                "21225017000421",  # matches data/demo/lakshmi-cert-valid.png
+                "21225017000421",
                 "basic_registration",
                 "2027-03-31",
                 1,
@@ -136,27 +170,94 @@ def seed() -> None:
             ),
         )
 
+        # Seller 2: expired FSSAI registration for the demo check.
         c.execute(
-            "INSERT INTO products VALUES (1,1,'MNG','Mango Pickle',1,?,?,1,"
-            "'Store in a cool, dry place. Use a dry spoon.',180,7000,NULL,1,1,NULL)",
+            """
+            INSERT INTO sellers (
+                id, name, phone, address, email, password_hash,
+                business_name, annual_turnover_paise, fssai_number,
+                fssai_type, fssai_valid_until, fssai_verified,
+                certificate_path, customer_care
+            )
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            """,
+            (
+                2,
+                "Annapurna Home Kitchen",
+                "919900000004",
+                "5 Market Road, Hubballi, Karnataka - 580020",
+                "annapurna@example.com",
+                hash_password(DEMO_PASSWORD),
+                "Annapurna Home Kitchen",
+                50000000,
+                "11226017000429",
+                "basic_registration",
+                "2026-03-31",
+                1,
+                None,
+                "919900000004",
+            ),
+        )
+
+        # Product 1: Mango Pickle.
+        c.execute(
+            """
+            INSERT INTO products VALUES (
+                1, 1, 'MNG', 'Mango Pickle', 1, ?, ?, 1,
+                'Store in a cool, dry place. Use a dry spoon.',
+                180, 7000, NULL, 1, 1, NULL
+            )
+            """,
             (json.dumps(ING_MANGO), json.dumps(["mustard"])),
         )
 
+        # Product 2: Rice Chakli.
         c.execute(
-            "INSERT INTO products VALUES (2,1,'CHK','Rice Chakli',1,?,?,1,"
-            "'Keep in an airtight container.',45,3000,NULL,1,1,NULL)",
+            """
+            INSERT INTO products VALUES (
+                2, 1, 'CHK', 'Rice Chakli', 1, ?, ?, 1,
+                'Keep in an airtight container.',
+                45, 3000, NULL, 1, 1, NULL
+            )
+            """,
             (json.dumps(ING_CHAKLI), json.dumps(["sesame"])),
         )
 
-        c.execute("INSERT INTO pack_sizes VALUES (1,1,'200 g jar',200,12000,30)")
-        c.execute("INSERT INTO pack_sizes VALUES (2,1,'500 g jar',500,26000,12)")
-        c.execute("INSERT INTO pack_sizes VALUES (3,2,'250 g pack',250,9000,12)")
-
-        c.executemany(
-            "INSERT INTO cost_settings VALUES (?,?,?,?,20)",
-            [(1, 1500, 300, 800), (2, 2200, 600, 1500), (3, 600, 400, 1000)],
+        # Product 3: Spiced Peanut Mix.
+        c.execute(
+            """
+            INSERT INTO products VALUES (
+                3, 1, 'PNM', 'Spiced Peanut Mix', 1, ?, ?, 1,
+                'Store in an airtight container in a cool, dry place.',
+                90, 2500, NULL, 1, 1, NULL
+            )
+            """,
+            (json.dumps(ING_PEANUT_MIX), json.dumps(["peanuts"])),
         )
 
+        # Pack sizes.
+        c.executemany(
+            "INSERT INTO pack_sizes VALUES (?,?,?,?,?,?)",
+            [
+                (1, 1, "200 g jar", 200, 12000, 30),
+                (2, 1, "500 g jar", 500, 26000, 12),
+                (3, 2, "250 g pack", 250, 9000, 12),
+                (4, 3, "100 g pouch", 100, 5000, 25),
+            ],
+        )
+
+        # Cost settings: product/pack IDs 1–4.
+        c.executemany(
+            "INSERT INTO cost_settings VALUES (?,?,?,?,20)",
+            [
+                (1, 1500, 300, 800),
+                (2, 2200, 600, 1500),
+                (3, 600, 400, 1000),
+                (4, 500, 200, 300),
+            ],
+        )
+
+        # Existing four batches retained.
         c.executemany(
             "INSERT INTO batches VALUES (?,?,?,?,?,?,?,?)",
             [
@@ -167,6 +268,7 @@ def seed() -> None:
             ],
         )
 
+        # Buyers.
         c.executemany(
             "INSERT INTO buyers VALUES (?,?,?,?)",
             [
@@ -175,6 +277,7 @@ def seed() -> None:
             ],
         )
 
+        # Orders.
         c.executemany(
             "INSERT INTO orders VALUES (?,?,?,?,?,?,?)",
             [
@@ -183,6 +286,7 @@ def seed() -> None:
             ],
         )
 
+        # Order items.
         c.executemany(
             "INSERT INTO order_items VALUES (?,?,?,?,?,?)",
             [
@@ -192,7 +296,13 @@ def seed() -> None:
             ],
         )
 
-    print("Seeded demo data.")
+    # Reserve stock through the existing FIFO tool.
+    # Order 1: 24 Mango Pickle and up to 6 Rice Chakli.
+    # Order 2: Rice Chakli has no remaining stock.
+    reserve(1)
+    reserve(2)
+
+    print("Seeded demo data and created FIFO order allocations.")
 
 
 if __name__ == "__main__":

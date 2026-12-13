@@ -176,3 +176,143 @@ def test_complete_pdf_label_and_qr_workflow_end_to_end(e2e_api):
     assert len(buyer_docs) == 1
     assert buyer_docs[0].to == "919900000055"
     assert buyer_docs[0].document_path == str(pdf_file)
+    assert "pdf_path" not in api_label
+    assert api_label["download_url"] == f"/api/labels/{api_label['id']}/pdf"
+
+
+def test_redo_does_not_approve_and_expired_fssai_blocks_website_labels(e2e_api):
+    # 1. Create and confirm an order -> label_pending
+    create_res = e2e_api.post(
+        "/api/orders",
+        json={"text": "Asha Stores 9900000055 wants 2 mango pickle 200g by 2026-12-20"},
+    )
+    order_id = int(create_res.json()[0]["buttons"][0]["id"].split(":")[1])
+    assert e2e_api.post(f"/api/orders/{order_id}/confirm").status_code == 200
+
+    # 2. Duplicate confirm is rejected (409) without duplicating allocations
+    assert e2e_api.post(f"/api/orders/{order_id}/confirm").status_code == 409
+
+    # 3. Request REDO -> cancels order and leaves labels unapproved; duplicate REDO -> 409
+    redo_res = e2e_api.post(f"/api/orders/{order_id}/redo")
+    assert redo_res.status_code == 200
+    assert e2e_api.post(f"/api/orders/{order_id}/redo").status_code == 409
+    assert e2e_api.post(f"/api/orders/{order_id}/approve").status_code == 409
+    with db_conn.get_conn() as conn:
+        order_row = conn.execute("SELECT status FROM orders WHERE id = ?", (order_id,)).fetchone()
+        labels = conn.execute(
+            "SELECT approved_at FROM labels l "
+            "JOIN order_items oi ON oi.id = l.order_item_id WHERE oi.order_id = ?",
+            (order_id,),
+        ).fetchall()
+    assert order_row["status"] == "cancelled"
+    assert labels and all(row["approved_at"] is None for row in labels)
+
+    # 3. Second seller with expired FSSAI is blocked on POST /api/orders/{id}/labels
+    with db_conn.get_conn() as conn:
+        conn.execute(
+            """
+            INSERT INTO sellers (
+                id, name, phone, address, email, password_hash, business_name,
+                annual_turnover_paise, fssai_number, fssai_type, fssai_valid_until, fssai_verified
+            )
+            VALUES (
+                99, 'Expired Seller', '919900000077', 'Hubballi', 'exp@example.com', 'h',
+                'Expired Kitchen', 50000000, '21226999000124', 'basic_registration',
+                '2020-01-01', 0
+            )
+            """
+        )
+        conn.execute(
+            "INSERT INTO orders VALUES (77, 99, NULL, 'web', '2026-12-20', "
+            "'awaiting_confirm', '2026-12-10T10:00:00')"
+        )
+    token2 = create_access_token(99)
+    blocked = e2e_api.post(
+        "/api/orders/77/labels",
+        headers={"Authorization": f"Bearer {token2}"},
+    )
+    assert blocked.status_code == 400
+    assert "foscos.fssai.gov.in" in blocked.json()["detail"]["guidance"]
+
+
+def test_structured_order_creation_and_validation(e2e_api):
+    # Valid structured order (discounted sale price 11000 <= MRP 12000)
+    res = e2e_api.post(
+        "/api/orders",
+        json={
+            "buyer_name": "Kaveri Mart",
+            "buyer_phone": "9900000088",
+            "delivery_date": "2026-12-22",
+            "items": [
+                {
+                    "product_id": 1,
+                    "pack_size_id": 1,
+                    "quantity": 3,
+                    "sale_price_paise": 11000,
+                }
+            ],
+        },
+    )
+    assert res.status_code == 200
+    replies = res.json()
+    assert replies[0]["kind"] == "buttons"
+    assert "Kaveri Mart" in replies[0]["text"]
+    assert "₹330" in replies[0]["text"]
+
+    # Missing required fields -> 422
+    assert (
+        e2e_api.post(
+            "/api/orders",
+            json={
+                "buyer_name": "",
+                "buyer_phone": "9900000088",
+                "delivery_date": "2026-12-22",
+                "items": [{"product_id": 1, "pack_size_id": 1, "quantity": 1}],
+            },
+        ).status_code
+        == 422
+    )
+    assert (
+        e2e_api.post(
+            "/api/orders",
+            json={
+                "buyer_name": "Kaveri Mart",
+                "buyer_phone": "123",
+                "delivery_date": "2026-12-22",
+                "items": [{"product_id": 1, "pack_size_id": 1, "quantity": 1}],
+            },
+        ).status_code
+        == 422
+    )
+    assert (
+        e2e_api.post(
+            "/api/orders",
+            json={
+                "buyer_name": "Kaveri Mart",
+                "buyer_phone": "9900000088",
+                "delivery_date": "2026-12-22",
+                "items": [],
+            },
+        ).status_code
+        == 422
+    )
+    # Sale price above MRP -> 422
+    assert (
+        e2e_api.post(
+            "/api/orders",
+            json={
+                "buyer_name": "Kaveri Mart",
+                "buyer_phone": "9900000088",
+                "delivery_date": "2026-12-22",
+                "items": [
+                    {
+                        "product_id": 1,
+                        "pack_size_id": 1,
+                        "quantity": 1,
+                        "sale_price_paise": 15000,
+                    }
+                ],
+            },
+        ).status_code
+        == 422
+    )

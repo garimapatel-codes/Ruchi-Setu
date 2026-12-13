@@ -83,12 +83,6 @@ def test_make_label_rejects_missing_or_mismatched_records(label_env):
     # Cross-seller mismatch
     with db_conn.get_conn() as conn:
         conn.execute(
-            """
-            INSERT INTO sellers (id, name, phone, address, email, password_hash, business_name)
-            VALUES (2, 'Other', '919900000088', 'Pune', 'other@example.com', 'h', 'Other Kitchen')
-            """
-        )
-        conn.execute(
             "INSERT INTO orders VALUES (99, 2, NULL, 'whatsapp', '2026-12-01', 'awaiting_confirm', "
             "'2026-11-26T10:00:00')"
         )
@@ -110,3 +104,54 @@ def test_make_label_is_idempotent_for_same_item_and_batch(label_env):
             "SELECT COUNT(*) FROM labels WHERE order_item_id = 1 AND batch_id = 1"
         ).fetchone()[0]
     assert count == 1
+
+
+def test_make_label_blocks_insufficient_licence_type(label_env):
+    # Basic registration is insufficient when turnover exceeds Rs 12 lakh (120_000_000 paise)
+    with db_conn.get_conn() as conn:
+        conn.execute("UPDATE sellers SET annual_turnover_paise = 500000000 WHERE id = 1")
+
+    with pytest.raises(FssaiNotVerified):
+        make_label(1, 1)
+
+
+def test_make_label_blocks_missing_required_product_info(label_env):
+    with db_conn.get_conn() as conn:
+        conn.execute("UPDATE pack_sizes SET mrp_paise = NULL WHERE id = 1")
+
+    with pytest.raises(ValueError, match="mrp_paise"):
+        make_label(1, 1)
+
+
+def test_make_label_multiple_batches_and_unapproved_by_default(label_env):
+    r1 = make_label(1, 1)
+    r2 = make_label(1, 2)
+
+    assert r1.pdf_path != r2.pdf_path
+    assert Path(r1.pdf_path).is_file() and Path(r2.pdf_path).is_file()
+    assert r1.qr_url.endswith("/p/RS-MNG-261001-01")
+    assert r2.qr_url.endswith("/p/RS-MNG-261110-01")
+
+    with db_conn.get_conn() as conn:
+        rows = conn.execute("SELECT approved_at FROM labels WHERE order_item_id = 1").fetchall()
+    assert len(rows) == 2
+    assert all(row["approved_at"] is None for row in rows)
+
+
+def test_make_label_uses_pack_mrp_not_sale_price(label_env, monkeypatch):
+    rendered_data = {}
+    orig_render = label_mod._render_pdf
+
+    def spy_render(out_path, data, qr_url):
+        rendered_data.update(data)
+        return orig_render(out_path, data, qr_url)
+
+    monkeypatch.setattr(label_mod, "_render_pdf", spy_render)
+
+    with db_conn.get_conn() as conn:
+        # Bill order_item 1 at Rs 95 (9500 paise), lower than pack MRP Rs 120 (12000 paise)
+        conn.execute("UPDATE order_items SET sale_price_paise = 9500 WHERE id = 1")
+
+    make_label(1, 1)
+    assert rendered_data["mrp_paise"] == 12000
+    assert label_mod._format_mrp(rendered_data["mrp_paise"]).startswith("Rs. 120")

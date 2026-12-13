@@ -125,14 +125,18 @@ CREATE TABLE IF NOT EXISTS conversation_state (
 
 -- Every message in and out, for debugging and the demo.
 CREATE TABLE IF NOT EXISTS messages (
-    id          INTEGER PRIMARY KEY,
-    direction   TEXT NOT NULL,                      -- in | out
-    channel     TEXT NOT NULL DEFAULT 'whatsapp',
-    phone       TEXT NOT NULL,
-    kind        TEXT NOT NULL,
-    body        TEXT,
-    media_id    TEXT,
-    created_at  TEXT NOT NULL
+    id            INTEGER PRIMARY KEY,
+    direction     TEXT NOT NULL,                      -- in | out
+    channel       TEXT NOT NULL DEFAULT 'whatsapp',
+    phone         TEXT NOT NULL,
+    kind          TEXT NOT NULL,
+    body          TEXT,
+    media_id      TEXT,
+    wamid         TEXT,
+    status        TEXT,                               -- sent | delivered | read | failed | auth_error | account_locked | rate_limited | network_error
+    error_code    INTEGER,
+    error_message TEXT,
+    created_at    TEXT NOT NULL
 );
 
 -- Deduplication and processing status for incoming WhatsApp webhooks.
@@ -143,4 +147,17 @@ CREATE TABLE IF NOT EXISTS webhook_events (
     error       TEXT,
     created_at  TEXT NOT NULL,
     updated_at  TEXT NOT NULL
+);
+
+-- Meta WhatsApp Cloud API delivery status notifications.
+CREATE TABLE IF NOT EXISTS whatsapp_statuses (
+    id            INTEGER PRIMARY KEY,
+    wamid         TEXT NOT NULL,
+    recipient_id  TEXT,
+    status        TEXT NOT NULL,                      -- sent | delivered | read | failed
+    error_code    INTEGER,
+    error_message TEXT,
+    error_details TEXT,
+    timestamp     TEXT NOT NULL,
+    created_at    TEXT NOT NULL
 );

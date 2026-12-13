@@ -46,13 +46,6 @@ def test_download_label_returns_pdf_for_owning_seller(label_api):
 
 def test_download_label_forbids_different_seller(label_api):
     client, label_id, _, _ = label_api
-    with db_conn.get_conn() as conn:
-        conn.execute(
-            """
-            INSERT INTO sellers (id, name, phone, address, email, password_hash, business_name)
-            VALUES (2, 'Other', '919900000088', 'Pune', 'other@example.com', 'h', 'Other Kitchen')
-            """
-        )
     token_other = create_access_token(2)
     res = client.get(
         f"/api/labels/{label_id}/pdf",

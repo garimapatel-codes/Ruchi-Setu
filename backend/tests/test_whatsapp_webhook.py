@@ -202,10 +202,8 @@ def test_concurrent_seller_conversations_stay_isolated(wa_client):
     # Register a second seller
     with db_conn.get_conn() as conn:
         conn.execute(
-            """
-            INSERT INTO sellers (id, name, phone, address, email, password_hash, business_name)
-            VALUES (2, 'Kavita', '919900000099', 'Pune', 'kavita@example.com', 'h', 'Kavita Foods')
-            """
+            "UPDATE sellers SET phone = ? WHERE id = ?",
+            ("919900000099", 2),
         )
 
     # Seller 1 starts product setup; Seller 2 sends help/unregistered or starts setup independently

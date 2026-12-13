@@ -6,18 +6,22 @@ Replies meant for the seller come back as JSON; messages for buyers are sent on 
 """
 
 import logging
-from datetime import datetime
+from datetime import date, datetime
 from pathlib import Path
 
 from fastapi import APIRouter, HTTPException, Query
 from fastapi.responses import FileResponse
-from pydantic import BaseModel, model_validator
+from pydantic import BaseModel, Field, model_validator
 
+from app.agents.intake import normalise_phone
 from app.api.deps import Seller
 from app.db import get_conn
 from app.labels import label as label_mod
-from app.models import InboundKind, InboundMessage, OutboundMessage
-from app.orchestrator import handle_message
+from app.models import FssaiNotVerified, InboundKind, InboundMessage, OrderStatus, OutboundMessage
+from app.orchestrator import handle_message, store
+from app.orchestrator.out import ask, nice_date, rupees
+from app.orchestrator.replies import say
+from app.tools import fssai, stock
 from app.whatsapp import send
 
 log = logging.getLogger(__name__)
@@ -64,28 +68,212 @@ def chat(body: ChatIn, seller: Seller) -> list[dict]:
     return chat_as_seller(seller, body.text, body.button)
 
 
-class OrderText(BaseModel):
-    text: str  # e.g. "Ramesh Stores 9900000002 wants 24 mango pickle 200g by Friday"
+class OrderLineIn(BaseModel):
+    product_id: int
+    pack_size_id: int
+    quantity: int = Field(gt=0)
+    sale_price_paise: int | None = Field(default=None, gt=0)
+
+
+class OrderIn(BaseModel):
+    text: str | None = None
+    buyer_name: str | None = None
+    buyer_phone: str | None = None
+    delivery_date: str | None = None
+    items: list[OrderLineIn] = Field(default_factory=list)
 
 
 @router.post("/orders")
-def typed_order(body: OrderText, seller: Seller) -> list[dict]:
-    """A typed order: same as forwarding it on WhatsApp. Reply = summary with YES/NO."""
-    return chat_as_seller(seller, text=body.text)
+def create_order(body: OrderIn, seller: Seller) -> list[dict]:
+    """Create an order from either structured form fields or free-text intake."""
+    if body.text and body.text.strip() and not body.items:
+        return chat_as_seller(seller, text=body.text.strip())
+
+    buyer_name = (body.buyer_name or "").strip()
+    if not buyer_name:
+        raise HTTPException(422, detail="Customer name is required.")
+
+    buyer_phone = normalise_phone(body.buyer_phone)
+    if not buyer_phone:
+        raise HTTPException(
+            422, detail="A valid 10-digit or 12-digit WhatsApp phone number is required."
+        )
+
+    delivery_date = (body.delivery_date or "").strip()
+    try:
+        date.fromisoformat(delivery_date)
+    except ValueError as exc:
+        raise HTTPException(422, detail="A valid delivery date (YYYY-MM-DD) is required.") from exc
+
+    if not body.items:
+        raise HTTPException(422, detail="At least one product item is required.")
+
+    lines: list[tuple[int, int, int, int]] = []
+    summary_parts: list[str] = []
+    total_paise = 0
+
+    for item in body.items:
+        prod = store.product(item.product_id)
+        if prod is None or prod["seller_id"] != seller["id"]:
+            raise HTTPException(404, detail=f"Product {item.product_id} not found.")
+        with get_conn() as conn:
+            pack = conn.execute(
+                "SELECT * FROM pack_sizes WHERE id = ? AND product_id = ?",
+                (item.pack_size_id, item.product_id),
+            ).fetchone()
+        if pack is None:
+            raise HTTPException(
+                404, detail=f"Pack size {item.pack_size_id} not found for {prod['name']}."
+            )
+        if pack["mrp_paise"] is None:
+            raise HTTPException(
+                422, detail=f"Set an MRP for {prod['name']} ({pack['label']}) first."
+            )
+        sale_price = (
+            item.sale_price_paise if item.sale_price_paise is not None else pack["mrp_paise"]
+        )
+        if sale_price > pack["mrp_paise"]:
+            raise HTTPException(
+                422,
+                detail=(
+                    f"Selling price ({rupees(sale_price)}) cannot exceed MRP "
+                    f"({rupees(pack['mrp_paise'])}) for {prod['name']} ({pack['label']})."
+                ),
+            )
+        lines.append((prod["id"], pack["id"], item.quantity, sale_price))
+        summary_parts.append(f"{item.quantity} × {prod['name']} {pack['label']}")
+        total_paise += item.quantity * sale_price
+
+    buyer_id = store.upsert_buyer(seller["id"], buyer_name, buyer_phone)
+    order_id = store.create_order(
+        seller["id"],
+        buyer_id,
+        delivery_date,
+        lines,
+        OrderStatus.awaiting_confirm,
+        channel="web",
+    )
+    msg = ask(
+        seller["phone"],
+        say(
+            "order_summary",
+            lines=" + ".join(summary_parts),
+            buyer=buyer_name,
+            date=nice_date(delivery_date),
+            total=rupees(total_paise),
+        ),
+        ("YES", order_id),
+        ("NO", order_id),
+    )
+    return [msg.model_dump()]
 
 
 @router.post("/orders/{order_id}/confirm")
 def confirm_order(order_id: int, seller: Seller) -> list[dict]:
     """Same as tapping YES: reserves stock, then labels or a shortfall plan."""
-    _own(order_id, seller)
+    order_row = _own(order_id, seller)
+    if order_row["status"] != OrderStatus.awaiting_confirm.value:
+        raise HTTPException(409, f"Order cannot be confirmed from status '{order_row['status']}'.")
     return chat_as_seller(seller, button=f"YES:{order_id}")
 
 
 @router.post("/orders/{order_id}/approve")
 def approve_order(order_id: int, seller: Seller) -> list[dict]:
     """Same as tapping APPROVE: labels approved, buyer gets label + note."""
-    _own(order_id, seller)
+    order_row = _own(order_id, seller)
+    if order_row["status"] != OrderStatus.label_pending.value:
+        raise HTTPException(409, f"Order cannot be approved from status '{order_row['status']}'.")
     return chat_as_seller(seller, button=f"APPROVE:{order_id}")
+
+
+@router.post("/orders/{order_id}/redo")
+def redo_order(order_id: int, seller: Seller) -> list[dict]:
+    """Same as tapping REDO: release stock and ask seller what to fix."""
+    order_row = _own(order_id, seller)
+    if order_row["status"] != OrderStatus.label_pending.value:
+        raise HTTPException(409, f"Order cannot be redone from status '{order_row['status']}'.")
+    return chat_as_seller(seller, button=f"REDO:{order_id}")
+
+
+@router.post("/orders/{order_id}/labels")
+def generate_order_labels(order_id: int, seller: Seller) -> dict:
+    """Generate FSSAI PDF labels for every batch allocated to this order."""
+    order_row = _own(order_id, seller)
+    if order_row["status"] in (OrderStatus.approved.value, OrderStatus.cancelled.value):
+        raise HTTPException(
+            409, f"Cannot generate labels for an order in status '{order_row['status']}'."
+        )
+
+    check = fssai.check(seller["id"])
+    if not check.ok_to_label:
+        raise HTTPException(
+            400,
+            detail={
+                "message": "; ".join(check.missing) or "FSSAI verification required.",
+                "missing": check.missing,
+                "guidance": check.guidance,
+            },
+        )
+
+    with get_conn() as conn:
+        allocs = conn.execute(
+            """
+            SELECT oa.order_item_id, oa.batch_id, oa.qty, b.batch_no
+            FROM order_allocations oa
+            JOIN order_items oi ON oi.id = oa.order_item_id
+            JOIN batches b ON b.id = oa.batch_id
+            WHERE oi.order_id = ?
+            ORDER BY oa.order_item_id, oa.batch_id
+            """,
+            (order_id,),
+        ).fetchall()
+
+    if not allocs and order_row and order_row["status"] == OrderStatus.awaiting_confirm.value:
+        reserve = stock.reserve(order_id)
+        if not reserve.fully_covered:
+            raise HTTPException(409, detail="Insufficient stock to cover all items in this order.")
+        with get_conn() as conn:
+            allocs = conn.execute(
+                """
+                SELECT oa.order_item_id, oa.batch_id, oa.qty, b.batch_no
+                FROM order_allocations oa
+                JOIN order_items oi ON oi.id = oa.order_item_id
+                JOIN batches b ON b.id = oa.batch_id
+                WHERE oi.order_id = ?
+                ORDER BY oa.order_item_id, oa.batch_id
+                """,
+                (order_id,),
+            ).fetchall()
+
+    if not allocs:
+        raise HTTPException(409, detail="No batch allocations found for this order.")
+
+    try:
+        for alloc in allocs:
+            label_mod.make_label(alloc["order_item_id"], alloc["batch_id"])
+    except FssaiNotVerified as exc:
+        raise HTTPException(400, detail={"message": str(exc), "guidance": check.guidance}) from exc
+    except ValueError as exc:
+        raise HTTPException(422, detail=str(exc)) from exc
+
+    if order_row and order_row["status"] == OrderStatus.awaiting_confirm.value:
+        store.set_order_status(order_id, OrderStatus.label_pending)
+
+    with get_conn() as conn:
+        rows = conn.execute(
+            """
+            SELECT l.id, l.order_item_id, l.batch_id, b.batch_no, l.qr_url, l.approved_at
+            FROM labels l
+            JOIN order_items oi ON oi.id = l.order_item_id
+            JOIN batches b ON b.id = l.batch_id
+            WHERE oi.order_id = ?
+            ORDER BY l.id
+            """,
+            (order_id,),
+        ).fetchall()
+
+    labels = [{**dict(r), "download_url": f"/api/labels/{r['id']}/pdf"} for r in rows]
+    return {"order_id": order_id, "labels": labels}
 
 
 @router.get("/orders")
@@ -129,12 +317,31 @@ def list_orders(
             order["total_paise"] = sum(
                 i["quantity"] * i["sale_price_paise"] for i in order["items"]
             )
-            order["labels"] = [
+            order["allocations"] = [
                 dict(r)
                 for r in conn.execute(
                     """
-                    SELECT l.id, l.pdf_path, l.qr_url, l.approved_at FROM labels l
-                    JOIN order_items oi ON oi.id = l.order_item_id WHERE oi.order_id = ?
+                    SELECT oa.order_item_id, oa.batch_id, b.batch_no, oa.qty
+                    FROM order_allocations oa
+                    JOIN order_items oi ON oi.id = oa.order_item_id
+                    JOIN batches b ON b.id = oa.batch_id
+                    WHERE oi.order_id = ?
+                    ORDER BY oa.order_item_id, oa.batch_id
+                    """,
+                    (order["id"],),
+                ).fetchall()
+            ]
+            order["labels"] = [
+                {**dict(r), "download_url": f"/api/labels/{r['id']}/pdf"}
+                for r in conn.execute(
+                    """
+                    SELECT l.id, l.order_item_id, l.batch_id, b.batch_no,
+                           l.qr_url, l.approved_at
+                    FROM labels l
+                    JOIN order_items oi ON oi.id = l.order_item_id
+                    JOIN batches b ON b.id = l.batch_id
+                    WHERE oi.order_id = ?
+                    ORDER BY l.id
                     """,
                     (order["id"],),
                 ).fetchall()
@@ -142,13 +349,14 @@ def list_orders(
     return orders
 
 
-def _own(order_id: int, seller) -> None:
+def _own(order_id: int, seller):
     with get_conn() as conn:
         row = conn.execute(
-            "SELECT 1 FROM orders WHERE id = ? AND seller_id = ?", (order_id, seller["id"])
+            "SELECT * FROM orders WHERE id = ? AND seller_id = ?", (order_id, seller["id"])
         ).fetchone()
     if row is None:
         raise HTTPException(404, "Order not found.")
+    return row
 
 
 @router.get("/labels/{label_id}/pdf")

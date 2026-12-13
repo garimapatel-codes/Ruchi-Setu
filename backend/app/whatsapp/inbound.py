@@ -104,3 +104,57 @@ def parse_webhook(payload: dict) -> list[InboundMessage]:
                         )
 
     return messages
+
+
+def parse_status_webhook(payload: dict) -> list[dict]:
+    """Parse Meta WhatsApp delivery status events (sent, delivered, read, failed)."""
+    if not isinstance(payload, dict):
+        return []
+
+    statuses: list[dict] = []
+    for entry in payload.get("entry") or []:
+        if not isinstance(entry, dict):
+            continue
+        for change in entry.get("changes") or []:
+            if not isinstance(change, dict):
+                continue
+            value = change.get("value") or {}
+            if not isinstance(value, dict):
+                continue
+
+            for item in value.get("statuses") or []:
+                if not isinstance(item, dict):
+                    continue
+                wamid = item.get("id")
+                status = item.get("status")
+                if not wamid or not status:
+                    continue
+
+                timestamp = item.get("timestamp")
+                try:
+                    ts_iso = (
+                        datetime.fromtimestamp(int(timestamp), tz=UTC).isoformat()
+                        if timestamp
+                        else datetime.now(UTC).isoformat()
+                    )
+                except (TypeError, ValueError):
+                    ts_iso = datetime.now(UTC).isoformat()
+
+                errors = item.get("errors") or []
+                first_err = errors[0] if errors and isinstance(errors[0], dict) else {}
+                err_data = first_err.get("error_data")
+                details = err_data.get("details") if isinstance(err_data, dict) else None
+
+                statuses.append(
+                    {
+                        "wamid": wamid,
+                        "recipient_id": item.get("recipient_id"),
+                        "status": status,
+                        "error_code": first_err.get("code"),
+                        "error_message": first_err.get("message") or first_err.get("title"),
+                        "error_details": details,
+                        "timestamp": ts_iso,
+                    }
+                )
+
+    return statuses

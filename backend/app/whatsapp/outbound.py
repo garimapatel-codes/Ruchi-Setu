@@ -17,7 +17,42 @@ def _token() -> str | None:
     return os.getenv("WHATSAPP_TOKEN") or os.getenv("WHATSAPP_ACCESS_TOKEN")
 
 
-def send(msg: OutboundMessage) -> None:
+def _extract_meta_error(response: httpx.Response) -> dict:
+    """Extract and classify Meta Graph API error details without exposing secrets."""
+    code: int | None = None
+    message = f"HTTP {response.status_code}"
+    details: str | None = None
+    try:
+        body = response.json()
+        err = body.get("error") if isinstance(body, dict) else None
+        if isinstance(err, dict):
+            code = err.get("code")
+            message = err.get("message") or err.get("title") or message
+            err_data = err.get("error_data")
+            if isinstance(err_data, dict):
+                details = err_data.get("details")
+    except Exception:  # noqa: BLE001 - response may be non-JSON
+        pass
+
+    if response.status_code == 401 or code == 190:
+        category = "auth_error"
+    elif code in (131031, 141006):
+        category = "account_locked"
+    elif response.status_code == 429 or code in (130429, 80007):
+        category = "rate_limited"
+    else:
+        category = "failed"
+
+    return {
+        "category": category,
+        "http_status": response.status_code,
+        "code": code,
+        "message": message,
+        "details": details,
+    }
+
+
+def send(msg: OutboundMessage) -> str | None:
     """Send a text, interactive button, or PDF document message via WhatsApp Cloud API."""
     token = _token()
     phone_number_id = os.getenv("WHATSAPP_PHONE_NUMBER_ID")
@@ -126,12 +161,29 @@ def send(msg: OutboundMessage) -> None:
                 headers=headers,
             )
             response.raise_for_status()
-        except httpx.HTTPError as exc:
-            log.error("WhatsApp send (%s) failed for %s: %s", msg.kind, msg.to, exc)
+        except httpx.HTTPStatusError as exc:
+            meta_err = _extract_meta_error(exc.response)
+            exc.meta_error = meta_err  # type: ignore[attr-defined]
+            log.error(
+                "WhatsApp send (%s) failed [%s] status=%s code=%s: %s",
+                msg.kind,
+                meta_err["category"],
+                meta_err["http_status"],
+                meta_err["code"],
+                meta_err["message"],
+            )
+            raise
+        except httpx.RequestError as exc:
+            log.error("WhatsApp network error (%s): %s", msg.kind, exc)
             raise
 
         json_fn = getattr(response, "json", None)
         if callable(json_fn):
             body = json_fn()
-            if isinstance(body, dict) and body.get("error"):
-                raise RuntimeError(f"WhatsApp API error: {body['error']}")
+            if isinstance(body, dict):
+                if body.get("error"):
+                    raise RuntimeError(f"WhatsApp API error: {body['error']}")
+                msgs = body.get("messages")
+                if isinstance(msgs, list) and msgs and isinstance(msgs[0], dict):
+                    return msgs[0].get("id")
+        return None

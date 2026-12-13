@@ -23,11 +23,15 @@ def api(tmp_path, monkeypatch):
     monkeypatch.setenv("JWT_SECRET", "test-secret-that-is-at-least-32-characters")
     monkeypatch.setattr(db_conn, "DB_PATH", str(tmp_path / "test.db"))
     seed()
+
     monkeypatch.setattr(
         product_setup,
         "run_story",
-        lambda product, maker=None, place=None: StoryResult(product_id=product.id, note="Note."),
+        lambda product, maker=None, place=None: StoryResult(
+            product_id=product.id, note="Note."
+        ),
     )
+
     monkeypatch.setattr(
         router,
         "make_label",
@@ -38,6 +42,7 @@ def api(tmp_path, monkeypatch):
             qr_url="http://localhost/p/x",
         ),
     )
+
     sent = []
     monkeypatch.setattr("app.api.orders.send", lambda msg: sent.append(msg))
 
@@ -50,41 +55,71 @@ def api(tmp_path, monkeypatch):
 
 
 def test_login_required(api):
-    assert api.get("/api/products", headers={"Authorization": "Bearer nope"}).status_code == 401
+    assert api.get(
+        "/api/products",
+        headers={"Authorization": "Bearer nope"},
+    ).status_code == 401
 
 
 def test_products_come_with_real_cost(api):
     products = api.get("/api/products").json()
     mango = next(p for p in products if p["name"] == "Mango Pickle")
     cost = mango["pack_sizes"][0]["cost"]
-    assert cost["total_paise"] > 0 and cost["mrp_paise"] == 12000
+
+    assert cost["total_paise"] > 0
+    assert cost["mrp_paise"] == 12000
 
 
 def test_add_product_from_form(api):
     body = {
         "name": "Lemon Pickle",
         "ingredients": [
-            {"name": "lemons", "qty_per_batch": 4, "unit": "kg", "cost_per_unit_paise": 8000},
-            {"name": "salt", "qty_per_batch": 0.6, "unit": "kg", "cost_per_unit_paise": 2000},
+            {
+                "name": "lemons",
+                "qty_per_batch": 4,
+                "unit": "kg",
+                "cost_per_unit_paise": 8000,
+            },
+            {
+                "name": "salt",
+                "qty_per_batch": 0.6,
+                "unit": "kg",
+                "cost_per_unit_paise": 2000,
+            },
         ],
         "pack_sizes": [
-            {"label": "200 g jar", "net_qty_g": 200, "mrp_paise": 11000, "units_per_batch": 25}
+            {
+                "label": "200 g jar",
+                "net_qty_g": 200,
+                "mrp_paise": 11000,
+                "units_per_batch": 25,
+            }
         ],
         "shelf_life_days": 180,
         "packaging_paise": 1500,
         "fuel_paise": 300,
         "labour_paise": 800,
     }
+
     res = api.post("/api/products", json=body)
+
     assert res.status_code == 201
     product = res.json()
     assert product["story"] == "Note."
-    assert product["pack_sizes"][0]["cost"]["total_paise"] == 3928  # (32000 + 1200) / 25 + 2600
-    assert api.post(f"/api/products/{product['id']}/confirm").json()["prices_confirmed"]
+    assert product["pack_sizes"][0]["cost"]["total_paise"] == 3928
+    assert api.post(
+        f"/api/products/{product['id']}/confirm"
+    ).json()["prices_confirmed"]
 
 
 def test_product_without_shelf_life_is_refused(api):
-    body = {"name": "X", "ingredients": [], "pack_sizes": [], "shelf_life_days": 0}
+    body = {
+        "name": "X",
+        "ingredients": [],
+        "pack_sizes": [],
+        "shelf_life_days": 0,
+    }
+
     assert api.post("/api/products", json=body).status_code == 422
 
 
@@ -94,13 +129,20 @@ def test_stock_add_batch_and_lookup(api):
 
     res = api.post(
         "/api/batches",
-        json={"product_id": 1, "pack_size_id": 1, "qty": 30, "made_on": "2026-12-11"},
+        json={
+            "product_id": 1,
+            "pack_size_id": 1,
+            "qty": 30,
+            "made_on": "2026-12-11",
+        },
     )
+
     assert res.status_code == 201
     batch_no = res.json()["batch_no"]
 
     lookup = api.get(f"/api/batches/{batch_no}").json()
-    assert lookup["qty_made"] == 30 and lookup["orders"] == []
+    assert lookup["qty_made"] == 30
+    assert lookup["orders"] == []
     assert api.get("/api/batches/NOPE").status_code == 404
 
 
@@ -110,15 +152,27 @@ def test_typed_order_then_confirm_then_approve(api, monkeypatch):
         "run_intake",
         lambda text, products, today: IntakeResult(
             intent=IntakeIntent.new_order,
-            items=[IntakeItem(product_id=1, pack_size_label="200 g jar", quantity=2)],
+            items=[
+                IntakeItem(
+                    product_id=1,
+                    pack_size_label="200 g jar",
+                    quantity=2,
+                )
+            ],
             buyer_name="Ramesh Stores",
             buyer_phone="919900000002",
             delivery_date="2026-12-20",
             confidence=0.9,
         ),
     )
-    replies = api.post("/api/orders", json={"text": "Ramesh wants 2 mango"}).json()
+
+    replies = api.post(
+        "/api/orders",
+        json={"text": "Ramesh wants 2 mango"},
+    ).json()
+
     assert "Total ₹240" in replies[0]["text"]
+
     order_id = int(replies[0]["buttons"][0]["id"].split(":")[1])
 
     replies = api.post(f"/api/orders/{order_id}/confirm").json()
@@ -126,9 +180,13 @@ def test_typed_order_then_confirm_then_approve(api, monkeypatch):
 
     replies = api.post(f"/api/orders/{order_id}/approve").json()
     assert "Sent to Ramesh Stores" in replies[-1]["text"]
-    assert {m.to for m in api.sent} == {"919900000002"}  # buyer messages went to WhatsApp
+    assert {m.to for m in api.sent} == {"919900000002"}
 
-    orders = api.get("/api/orders", params={"from": "2026-12-20", "to": "2026-12-20"}).json()
+    orders = api.get(
+        "/api/orders",
+        params={"from": "2026-12-20", "to": "2026-12-20"},
+    ).json()
+
     assert [o["status"] for o in orders] == ["approved"]
     assert orders[0]["total_paise"] == 24000
 
@@ -149,20 +207,89 @@ def test_fssai_status_and_certificate_upload(api, monkeypatch):
             confidence=0.9,
         ),
     )
-    res = api.post("/api/seller/certificate", files={"photo": ("c.png", b"img", "image/png")})
+
+    res = api.post(
+        "/api/seller/certificate",
+        files={"photo": ("c.png", b"img", "image/png")},
+    )
+
+    assert res.status_code == 200
+    assert res.json()["manual_number_required"] is False
+
     status = res.json()["status"]
-    assert status["ok_to_label"] is False and status["not_expired"] is False
+    assert status["ok_to_label"] is False
+    assert status["not_expired"] is False
+
+
+def test_low_confidence_certificate_requests_manual_number(api, monkeypatch):
+    original = api.get("/api/seller/me").json()["fssai_number"]
+
+    monkeypatch.setattr(
+        "app.api.fssai.read_certificate",
+        lambda image: CertificateRead(
+            fssai_number="99999999999999",
+            fssai_type=FssaiType.basic_registration,
+            valid_until="2027-03-31",
+            confidence=0.79,
+        ),
+    )
+
+    res = api.post(
+        "/api/seller/certificate",
+        files={"photo": ("c.png", b"img", "image/png")},
+    )
+
+    assert res.status_code == 200
+    assert res.json()["manual_number_required"] is True
+    assert (
+        "enter your 14-digit FSSAI number manually"
+        in res.json()["message"]
+    )
+
+    # Low-confidence extraction must not overwrite the existing number.
+    assert api.get("/api/seller/me").json()["fssai_number"] == original
+
+
+def test_certificate_at_confidence_threshold_is_accepted(api, monkeypatch):
+    monkeypatch.setattr(
+        "app.api.fssai.read_certificate",
+        lambda image: CertificateRead(
+            fssai_number="21225017000421",
+            fssai_type=FssaiType.basic_registration,
+            valid_until="2027-03-31",
+            confidence=0.8,
+        ),
+    )
+
+    res = api.post(
+        "/api/seller/certificate",
+        files={"photo": ("c.png", b"img", "image/png")},
+    )
+
+    assert res.status_code == 200
+    assert res.json()["manual_number_required"] is False
+    assert res.json()["status"]["ok_to_label"] is True
 
 
 def test_public_batch_page_has_no_buyer_details(api):
     batch_no = api.get("/api/stock").json()[0]["batch_no"]
-    page = api.get(f"/p/{batch_no}", headers={"Authorization": ""})
+
+    page = api.get(
+        f"/p/{batch_no}",
+        headers={"Authorization": ""},
+    )
+
     assert page.status_code == 200
-    assert batch_no in page.text and "Lakshmi Home Foods" in page.text
+    assert batch_no in page.text
+    assert "Lakshmi Home Foods" in page.text
     assert "Ramesh" not in page.text
 
 
 def test_chat_endpoint(api):
-    replies = api.post("/api/chat", json={"text": "add product"}).json()
+    replies = api.post(
+        "/api/chat",
+        json={"text": "add product"},
+    ).json()
+
     assert "Tell me about your product" in replies[0]["text"]
     assert api.post("/api/chat", json={}).status_code == 422
