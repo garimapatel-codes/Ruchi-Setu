@@ -90,7 +90,8 @@ ING_CHAKLI = [
 ING_PEANUT_MIX = [
     {
         "name": "peanuts",
-        "qty_per_batch": 2,
+        # 2.3 kg so the ingredients add up to the 2.5 kg batch (25 x 100 g).
+        "qty_per_batch": 2.3,
         "unit": "kg",
         "cost_per_unit_paise": 12000,
         "nutrition_key": "peanuts",
@@ -301,6 +302,17 @@ def seed() -> None:
     # Order 2: Rice Chakli has no remaining stock.
     reserve(1)
     reserve(2)
+
+    # Work out nutrition (IFCT values x recipe) so labels show a filled table.
+    from app.tools import nutrition
+
+    with get_conn() as c:
+        for (product_id,) in c.execute("SELECT id FROM products").fetchall():
+            values = nutrition.estimate(product_id)
+            c.execute(
+                "UPDATE products SET nutrition_json = ? WHERE id = ?",
+                (values.model_dump_json(), product_id),
+            )
 
     print("Seeded demo data and created FIFO order allocations.")
 

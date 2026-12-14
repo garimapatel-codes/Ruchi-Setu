@@ -1,64 +1,78 @@
 
+import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
+import { api, formatDate, ORDER_STATUS } from '../api';
 import SellerLayout from "../components/SellerLayout";
 
 function SellerDashboard() {
+  const [products, setProducts] = useState([]);
+  const [stock, setStock] = useState([]);
+  const [orders, setOrders] = useState([]);
+  const [loadError, setLoadError] = useState('');
+
+  useEffect(() => {
+    Promise.all([api('/api/products'), api('/api/stock'), api('/api/orders')])
+      .then(([productList, stockList, orderList]) => {
+        setProducts(productList);
+        setStock(stockList);
+        setOrders(orderList);
+      })
+      .catch((error) => setLoadError(error.message));
+  }, []);
+
+  const pageStatus = (order) => ORDER_STATUS[order.status] || order.status;
+  const pendingCount = orders.filter((o) =>
+    ['Pending', 'Short', 'Labels Ready'].includes(pageStatus(o))
+  ).length;
+
   const stats = [
     {
       title: 'Total Products',
-      value: '12',
+      value: String(products.length),
       note: 'Products in your catalogue',
       icon: '📦',
     },
     {
       title: 'Available Stock',
-      value: '248',
+      value: String(stock.reduce((total, batch) => total + batch.qty_left, 0)),
       note: 'Jars currently available',
       icon: '🫙',
     },
     {
       title: 'Pending Orders',
-      value: '5',
+      value: String(pendingCount),
       note: 'Orders awaiting action',
       icon: '🛒',
     },
     {
       title: 'Total Orders',
-      value: '36',
+      value: String(orders.length),
       note: 'Orders received so far',
       icon: '📋',
     },
   ];
 
-  const recentOrders = [
-    {
-      id: '#RS1024',
-      customer: 'Ananya Sharma',
-      product: 'Homemade Mango Pickle',
-      date: '02 Dec 2026',
-      status: 'Pending',
-    },
-    {
-      id: '#RS1023',
-      customer: 'Rahul Mehta',
-      product: 'Lemon Pickle',
-      date: '01 Dec 2026',
-      status: 'Confirmed',
-    },
-    {
-      id: '#RS1022',
-      customer: 'Priya Nair',
-      product: 'Mixed Vegetable Pickle',
-      date: '01 Dec 2026',
-      status: 'Delivered',
-    },
-  ];
+  const recentOrders = [...orders]
+    .sort((a, b) => b.id - a.id)
+    .slice(0, 5)
+    .map((order) => ({
+      id: `#${order.id}`,
+      customer: order.buyer_name || 'Unknown buyer',
+      product: order.items.map((item) => item.product).join(', '),
+      date: formatDate(order.delivery_date),
+      status: pageStatus(order),
+    }));
 
-  const lowStockItems = [
-    { name: 'Lemon Pickle', stock: 8 },
-    { name: 'Garlic Pickle', stock: 5 },
-    { name: 'Mango Pickle', stock: 12 },
-  ];
+  // Stock left per product + pack, lowest first.
+  const stockByPack = {};
+  for (const batch of stock) {
+    const name = `${batch.product} · ${batch.pack}`;
+    stockByPack[name] = (stockByPack[name] || 0) + batch.qty_left;
+  }
+  const lowStockItems = Object.entries(stockByPack)
+    .map(([name, left]) => ({ name, stock: left }))
+    .sort((a, b) => a.stock - b.stock)
+    .slice(0, 4);
 
   return (
     <SellerLayout>
@@ -78,6 +92,9 @@ function SellerDashboard() {
             <p className="mt-2 text-sm text-gray-600">
               Here's what's happening with your business today.
             </p>
+            {loadError && (
+              <p className="mt-2 text-sm text-red-600">{loadError}</p>
+            )}
           </div>
 
           <Link

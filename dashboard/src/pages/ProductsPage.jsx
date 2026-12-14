@@ -2,36 +2,81 @@
 import { useState, useEffect } from "react";
 import SellerLayout from "../components/SellerLayout";
 import AddProductForm from "../components/products/AddProductForm";
+import { api, rupees } from "../api";
 
-const initialProducts = [
-  {
-    id: 1,
-    name: "Homemade Mango Pickle",
-    category: "Pickles",
-    packSize: "250 g",
-    cost: 95,
-    mrp: 150,
-    status: "Profitable",
-  },
-  {
-    id: 2,
-    name: "Lemon Pickle",
-    category: "Pickles",
-    packSize: "250 g",
-    cost: 110,
-    mrp: 160,
-    status: "Profitable",
-  },
-  {
-    id: 3,
-    name: "Garlic Pickle",
-    category: "Pickles",
-    packSize: "200 g",
-    cost: 140,
-    mrp: 120,
-    status: "Loss Alert",
-  },
-];
+// Turn one product from the backend into the shape this page uses.
+function toPageProduct(p) {
+  const n = p.nutrition;
+  return {
+    id: p.id,
+    name: p.name,
+    category: p.veg ? "Veg" : "Non-veg",
+    status: "Costing Pending",
+    details: {
+      packSizes: p.pack_sizes.map((pack) => {
+        const c = pack.cost;
+        const costing =
+          c && !c.error
+            ? {
+                ingredientCostPerBatch:
+                  (c.ingredients_paise * (pack.units_per_batch || 0)) / 100,
+                ingredientCostPerPack: c.ingredients_paise / 100,
+                packagingCostPerPack:
+                  (c.packaging_paise + c.fuel_paise + c.labour_paise) / 100,
+                totalCost: c.total_paise / 100,
+                marginPercentage: 20,
+                suggestedMinimumPrice: c.suggested_min_price_paise / 100,
+                profit: c.profit_at_mrp_paise / 100,
+              }
+            : null;
+        return {
+          label: pack.label,
+          netQuantity: pack.net_qty_g,
+          mrp: rupees(pack.mrp_paise),
+          unitsPerBatch: pack.units_per_batch,
+          costing,
+        };
+      }),
+    },
+    nutrition: n
+      ? {
+          calories: n.energy_kcal,
+          protein: n.protein_g,
+          carbohydrates: n.carbohydrate_g,
+          fat: n.total_fat_g,
+          sodium: n.sodium_mg,
+        }
+      : null,
+    allergenInfo: {
+      allergens: (p.allergens || []).join(", "),
+      confirmed: p.allergens_confirmed,
+    },
+  };
+}
+
+// The Add Product form -> what POST /api/products expects.
+function toProductIn(form) {
+  const d = form.details;
+  return {
+    name: form.name,
+    veg: d.foodType === "Veg",
+    ingredients: d.ingredients.map((item) => ({
+      name: item.name.trim(),
+      qty_per_batch: item.quantity,
+      unit: "g",
+      nutrition_key: item.name.trim().toLowerCase().replace(/\s+/g, "_"),
+    })),
+    pack_sizes: d.packSizes.map((pack) => ({
+      label: pack.label.trim(),
+      net_qty_g: Math.round(pack.netQuantity),
+      mrp_paise: Math.round(pack.mrp * 100),
+      units_per_batch: pack.unitsPerBatch,
+    })),
+    shelf_life_days: d.shelfLife,
+    storage_instructions: d.storageInstructions,
+    batch_yield_g: Math.round(d.batchYield),
+  };
+}
 
 // Nutrition and allergen information form
 function ProductFoodInfo({ product, onSave, onClose }) {
@@ -248,8 +293,23 @@ function ProductFoodInfo({ product, onSave, onClose }) {
 }
 
 function ProductsPage() {
-  const [products, setProducts] = useState(initialProducts);
+  const [products, setProducts] = useState([]);
   const [isFormOpen, setIsFormOpen] = useState(false);
+  const [loadError, setLoadError] = useState("");
+  const [isLoading, setIsLoading] = useState(true);
+
+  const loadProducts = () =>
+    api("/api/products")
+      .then((data) => {
+        setProducts(data.map(toPageProduct));
+        setLoadError("");
+      })
+      .catch((error) => setLoadError(error.message))
+      .finally(() => setIsLoading(false));
+
+  useEffect(() => {
+    loadProducts();
+  }, []);
 
   const [selectedProductId, setSelectedProductId] = useState(null);
   const [selectedPackIndex, setSelectedPackIndex] = useState(0);
@@ -349,9 +409,16 @@ function ProductsPage() {
     return product.status === "Loss Alert";
   }).length;
 
-  const handleSaveProduct = (newProduct) => {
-    setProducts((previous) => [...previous, newProduct]);
-    setIsFormOpen(false);
+  // Save to the backend, then reload so costing and nutrition come back filled.
+  const handleSaveProduct = async (newProduct) => {
+    try {
+      await api("/api/products", { method: "POST", body: toProductIn(newProduct) });
+      setIsFormOpen(false);
+      setLoadError("");
+      await loadProducts();
+    } catch (error) {
+      setLoadError(`Could not save the product: ${error.message}`);
+    }
   };
 
   // Save nutrition and allergen information.
@@ -476,6 +543,12 @@ function ProductsPage() {
             + Add Product
           </button>
         </div>
+
+        {loadError && (
+          <p className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
+            {loadError}
+          </p>
+        )}
 
         {/* Product Summary */}
         <div className="grid grid-cols-1 gap-5 sm:grid-cols-3">
@@ -882,7 +955,9 @@ function ProductsPage() {
                       colSpan="8"
                       className="px-6 py-10 text-center text-gray-500"
                     >
-                      No products added yet. Click Add Product to get started.
+                      {isLoading
+                        ? "Loading your products..."
+                        : "No products added yet. Click Add Product to get started."}
                     </td>
                   </tr>
                 )}

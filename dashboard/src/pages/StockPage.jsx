@@ -1,61 +1,22 @@
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { api, formatDate as formatIsoDate } from "../api";
 import SellerLayout from "../components/SellerLayout";
 
-// Temporary product data for frontend testing.
-const products = [
-  {
-    id: 1,
-    name: "Homemade Mango Pickle",
-    code: "MP",
-    shelfLife: 180,
-  },
-  {
-    id: 2,
-    name: "Lemon Pickle",
-    code: "LP",
-    shelfLife: 180,
-  },
-  {
-    id: 3,
-    name: "Garlic Pickle",
-    code: "GP",
-    shelfLife: 90,
-  },
-];
-
-const initialBatches = [
-  {
-    batchNo: "RS-MP-261201-01",
-    product: "Homemade Mango Pickle",
-    productId: 1,
-    madeOn: "01 Dec 2026",
-    madeOnDate: "2026-12-01",
-    bestBefore: "01 Jun 2027",
-    bestBeforeDate: "2027-06-01",
-    jars: 25,
-  },
-  {
-    batchNo: "RS-LP-261125-01",
-    product: "Lemon Pickle",
-    productId: 2,
-    madeOn: "25 Nov 2026",
-    madeOnDate: "2026-11-25",
-    bestBefore: "25 May 2027",
-    bestBeforeDate: "2027-05-25",
-    jars: 12,
-  },
-  {
-    batchNo: "RS-GP-261110-01",
-    product: "Garlic Pickle",
-    productId: 3,
-    madeOn: "10 Nov 2026",
-    madeOnDate: "2026-11-10",
-    bestBefore: "10 Feb 2027",
-    bestBeforeDate: "2027-02-10",
-    jars: 5,
-  },
-];
+// Batches from the backend -> the shape this page uses.
+// Each batch belongs to one pack size, so "product" here means product + pack.
+function toPageBatch(b) {
+  return {
+    batchNo: b.batch_no,
+    product: `${b.product} · ${b.pack}`,
+    productId: b.pack_size_id,
+    madeOn: formatIsoDate(b.made_on),
+    madeOnDate: b.made_on,
+    bestBefore: formatIsoDate(b.best_before),
+    bestBeforeDate: b.best_before,
+    jars: b.qty_left,
+  };
+}
 
 function parseLocalDate(dateString) {
   const [year, month, day] = dateString.split("-").map(Number);
@@ -129,41 +90,36 @@ function allocateFifoStock(batches, productId, requestedJars) {
 }
 
 function StockPage() {
-  const [batches, setBatches] = useState(initialBatches);
+  const [batches, setBatches] = useState([]);
+  const [products, setProducts] = useState([]);
+  const [loadError, setLoadError] = useState("");
 
-  // Stock movement history
-  const [stockHistory, setStockHistory] = useState([
-    {
-      id: 1,
-      batchNo: "RS-MP-261201-01",
-      product: "Homemade Mango Pickle",
-      type: "Stock Added",
-      previous: 0,
-      updated: 25,
-      change: 25,
-      date: "01 Dec 2026",
-    },
-    {
-      id: 2,
-      batchNo: "RS-LP-261125-01",
-      product: "Lemon Pickle",
-      type: "Stock Added",
-      previous: 0,
-      updated: 12,
-      change: 12,
-      date: "25 Nov 2026",
-    },
-    {
-      id: 3,
-      batchNo: "RS-GP-261110-01",
-      product: "Garlic Pickle",
-      type: "Stock Added",
-      previous: 0,
-      updated: 5,
-      change: 5,
-      date: "10 Nov 2026",
-    },
-  ]);
+  // Stock changes made on this page (newest first).
+  const [stockHistory, setStockHistory] = useState([]);
+
+  const loadStock = () =>
+    Promise.all([api("/api/stock"), api("/api/products")])
+      .then(([stock, productList]) => {
+        setBatches(stock.map(toPageBatch));
+        // One choice per pack size: "Mango Pickle · 200 g jar".
+        setProducts(
+          productList.flatMap((p) =>
+            p.pack_sizes.map((pack) => ({
+              id: pack.id,
+              productId: p.id,
+              name: `${p.name} · ${pack.label}`,
+              code: p.code,
+              shelfLife: p.shelf_life_days,
+            }))
+          )
+        );
+        setLoadError("");
+      })
+      .catch((error) => setLoadError(error.message));
+
+  useEffect(() => {
+    loadStock();
+  }, []);
 
   // Add Stock form state
   const [isFormOpen, setIsFormOpen] = useState(false);
@@ -261,66 +217,35 @@ function StockPage() {
       return;
     }
 
-    // Generate the next batch number.
-    const dateCode = madeOnDate.slice(2).replaceAll("-", "");
-
-    const existingNumbers = batches
-      .filter((batch) =>
-        batch.batchNo.startsWith(
-          `RS-${selectedProduct.code}-${dateCode}-`
-        )
-      )
-      .map((batch) => Number(batch.batchNo.split("-").pop()));
-
-    const nextNumber =
-      existingNumbers.length > 0
-        ? Math.max(...existingNumbers) + 1
-        : 1;
-
-    const batchNumber =
-      `RS-${selectedProduct.code}-${dateCode}-${String(nextNumber).padStart(2, "0")}`;
-
-    const madeDate = parseLocalDate(madeOnDate);
-
-    const bestBefore = new Date(madeDate);
-    bestBefore.setDate(
-      bestBefore.getDate() + selectedProduct.shelfLife
-    );
-
-    const newBatch = {
-      batchNo: batchNumber,
-      product: selectedProduct.name,
-      productId: selectedProduct.id,
-      madeOn: formatDate(madeDate),
-      madeOnDate,
-      bestBefore: formatDate(bestBefore),
-      bestBeforeDate: [
-        bestBefore.getFullYear(),
-        String(bestBefore.getMonth() + 1).padStart(2, "0"),
-        String(bestBefore.getDate()).padStart(2, "0"),
-      ].join("-"),
-      jars: jarCount,
-    };
-
-    setBatches((previous) => [...previous, newBatch]);
-
-    // Record stock addition in history.
-    setStockHistory((previous) => [
-      {
-        id: Date.now(),
-        batchNo: batchNumber,
-        product: selectedProduct.name,
-        type: "Stock Added",
-        previous: 0,
-        updated: jarCount,
-        change: jarCount,
-        date: formatDate(new Date()),
+    // Save the batch. The backend picks the batch number and best-before date.
+    api("/api/batches", {
+      method: "POST",
+      body: {
+        product_id: selectedProduct.productId,
+        pack_size_id: selectedProduct.id,
+        qty: jarCount,
+        made_on: madeOnDate,
       },
-      ...previous,
-    ]);
-
-    setFifoResult(null);
-    closeAddStock();
+    })
+      .then((saved) => {
+        setStockHistory((previous) => [
+          {
+            id: Date.now(),
+            batchNo: saved.batch_no,
+            product: selectedProduct.name,
+            type: "Stock Added",
+            previous: 0,
+            updated: jarCount,
+            change: jarCount,
+            date: formatDate(new Date()),
+          },
+          ...previous,
+        ]);
+        setFifoResult(null);
+        closeAddStock();
+        return loadStock();
+      })
+      .catch((err) => setError(err.message));
   };
 
   // Update Stock functions
@@ -446,10 +371,11 @@ function StockPage() {
           </button>
         </div>
 
-        {/* Temporary data notice */}
-        <p className="rounded-lg bg-amber-50 px-4 py-3 text-sm text-amber-800">
-          Demo mode: Product shelf-life values and inventory are temporary test data.
-        </p>
+        {loadError && (
+          <p className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
+            {loadError}
+          </p>
+        )}
 
         {/* Add Stock Form */}
         {isFormOpen && (
@@ -618,6 +544,7 @@ function StockPage() {
               </h2>
               <p className="mt-1 text-sm text-gray-500">
                 Enter the current number of jars remaining in this batch.
+                (This correction is shown here only; it is not saved yet.)
               </p>
             </div>
 

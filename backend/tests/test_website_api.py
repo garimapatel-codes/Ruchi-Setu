@@ -27,9 +27,7 @@ def api(tmp_path, monkeypatch):
     monkeypatch.setattr(
         product_setup,
         "run_story",
-        lambda product, maker=None, place=None: StoryResult(
-            product_id=product.id, note="Note."
-        ),
+        lambda product, maker=None, place=None: StoryResult(product_id=product.id, note="Note."),
     )
 
     monkeypatch.setattr(
@@ -55,10 +53,13 @@ def api(tmp_path, monkeypatch):
 
 
 def test_login_required(api):
-    assert api.get(
-        "/api/products",
-        headers={"Authorization": "Bearer nope"},
-    ).status_code == 401
+    assert (
+        api.get(
+            "/api/products",
+            headers={"Authorization": "Bearer nope"},
+        ).status_code
+        == 401
+    )
 
 
 def test_products_come_with_real_cost(api):
@@ -107,9 +108,7 @@ def test_add_product_from_form(api):
     product = res.json()
     assert product["story"] == "Note."
     assert product["pack_sizes"][0]["cost"]["total_paise"] == 3928
-    assert api.post(
-        f"/api/products/{product['id']}/confirm"
-    ).json()["prices_confirmed"]
+    assert api.post(f"/api/products/{product['id']}/confirm").json()["prices_confirmed"]
 
 
 def test_product_without_shelf_life_is_refused(api):
@@ -241,10 +240,7 @@ def test_low_confidence_certificate_requests_manual_number(api, monkeypatch):
 
     assert res.status_code == 200
     assert res.json()["manual_number_required"] is True
-    assert (
-        "enter your 14-digit FSSAI number manually"
-        in res.json()["message"]
-    )
+    assert "enter your 14-digit FSSAI number manually" in res.json()["message"]
 
     # Low-confidence extraction must not overwrite the existing number.
     assert api.get("/api/seller/me").json()["fssai_number"] == original
@@ -293,3 +289,35 @@ def test_chat_endpoint(api):
 
     assert "Tell me about your product" in replies[0]["text"]
     assert api.post("/api/chat", json={}).status_code == 422
+
+
+def test_product_from_website_form_survives_refresh(api):
+    """Regression: a product added on the Products page must still be there
+    after a page refresh (a fresh GET), in the shape the website sends."""
+    body = {  # exactly what dashboard/src/pages/ProductsPage.jsx sends
+        "name": "Ragi Cookies",
+        "veg": True,
+        "ingredients": [
+            {
+                "name": "ragi flour",
+                "qty_per_batch": 1000,
+                "unit": "g",
+                "nutrition_key": "ragi_flour",
+            },
+            {"name": "jaggery", "qty_per_batch": 400, "unit": "g", "nutrition_key": "jaggery"},
+        ],
+        "pack_sizes": [
+            {"label": "150 g pack", "net_qty_g": 150, "mrp_paise": 8000, "units_per_batch": 8}
+        ],
+        "shelf_life_days": 60,
+        "storage_instructions": "Keep in an airtight container.",
+        "batch_yield_g": 1200,
+    }
+    created = api.post("/api/products", json=body)
+    assert created.status_code == 201
+
+    # "Refresh": a brand-new request for the product list.
+    names = [p["name"] for p in api.get("/api/products").json()]
+    assert "Ragi Cookies" in names
+    saved = api.get(f"/api/products/{created.json()['id']}").json()
+    assert saved["pack_sizes"][0]["label"] == "150 g pack"

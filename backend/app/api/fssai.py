@@ -51,8 +51,7 @@ async def upload_certificate(photo: UploadFile, seller: Seller) -> dict:
         return {
             "manual_number_required": True,
             "message": (
-                "We couldn't read the complete 14-digit FSSAI number. "
-                "Please enter it manually."
+                "We couldn't read the complete 14-digit FSSAI number. Please enter it manually."
             ),
             "read": read.model_dump(),
         }

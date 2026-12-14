@@ -183,5 +183,18 @@
     "cholesterol_mg": 0.0,
     "sodium_mg": 25.38,
     "source": "IFCT 2017 I001 (Jaggery, cane). Counted as added sugar when used as an ingredient"
+  },
+  "peanuts": {
+    "energy_kcal": 520.1,
+    "protein_g": 23.65,
+    "carbohydrate_g": 17.27,
+    "total_sugars_g": 4.42,
+    "added_sugars_g": 0.0,
+    "total_fat_g": 39.63,
+    "saturated_fat_g": 8.144,
+    "trans_fat_g": 0.0,
+    "cholesterol_mg": 0.0,
+    "sodium_mg": 12.21,
+    "source": "IFCT 2017 H012 (Ground nut)"
   }
 }
