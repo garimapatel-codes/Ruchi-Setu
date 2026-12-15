@@ -83,7 +83,9 @@ async def chat_voice(audio: UploadFile, seller: Seller) -> dict:
 
     data = await audio.read()
     try:
-        text = voice.transcribe_bytes(data, audio.filename or "voice.webm")
+        text = voice.transcribe_bytes(
+            data, audio.filename or "voice.webm", hint=voice.hint_for_phone(seller["phone"])
+        )
     except voice.VoiceError as exc:
         raise HTTPException(422, f"Could not understand the voice note: {exc}") from exc
     return {"transcript": text, "replies": chat_as_seller(seller, text=text)}

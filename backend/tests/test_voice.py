@@ -27,11 +27,19 @@ def test_transcribe_bytes_calls_groq_whisper(monkeypatch):
 
     def fake_post(url, **kwargs):
         seen["url"], seen["model"] = url, kwargs["data"]["model"]
+        seen["prompt"] = kwargs["data"]["prompt"]
         return httpx.Response(200, json={"text": " Made 30 jars of mango pickle today. "})
 
     monkeypatch.setattr(voice.httpx, "post", fake_post)
     assert voice.transcribe_bytes(b"OggS...") == "Made 30 jars of mango pickle today."
     assert seen["url"].endswith("/audio/transcriptions") and "whisper" in seen["model"]
+    assert "jars" in seen["prompt"]  # context so "I made" is not misheard
+
+
+def test_hint_has_the_sellers_products():
+    hint = voice.make_hint(["Mango Pickle", "Rice Chakli"])
+    assert "Mango Pickle" in hint and "Rice Chakli" in hint
+    assert len(hint) < 700  # Groq allows about 224 tokens
 
 
 def test_transcribe_errors_are_plain(monkeypatch):
@@ -57,7 +65,7 @@ def client(tmp_path, monkeypatch):
 
 def test_whatsapp_voice_note_is_handled_like_text(client, monkeypatch):
     handled = []
-    monkeypatch.setattr(voice, "transcribe", lambda media_id: "help")
+    monkeypatch.setattr(voice, "transcribe", lambda media_id, hint=None: "help")
     import app.orchestrator as orch
 
     real = orch.handle_message
@@ -73,7 +81,7 @@ def test_whatsapp_voice_note_is_handled_like_text(client, monkeypatch):
 
 
 def test_unclear_voice_note_asks_to_type(client, monkeypatch):
-    def fail(media_id):
+    def fail(media_id, hint=None):
         raise voice.VoiceError("no words")
 
     monkeypatch.setattr(voice, "transcribe", fail)
@@ -82,7 +90,7 @@ def test_unclear_voice_note_asks_to_type(client, monkeypatch):
 
 
 def test_website_voice_upload(client, monkeypatch):
-    monkeypatch.setattr(voice, "transcribe_bytes", lambda data, name: "help")
+    monkeypatch.setattr(voice, "transcribe_bytes", lambda data, name, hint=None: "help")
     headers = {"Authorization": f"Bearer {create_access_token(1)}"}
     res = client.post(
         "/api/chat/voice", headers=headers, files={"audio": ("note.webm", b"x", "audio/webm")}

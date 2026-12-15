@@ -133,9 +133,12 @@ export default function AssistantPage() {
       recorder.onstop = async () => {
         stream.getTracks().forEach((track) => track.stop());
         setRecording(false);
-        const blob = new Blob(chunks, { type: recorder.mimeType || "audio/webm" });
+        const type = recorder.mimeType || "audio/webm";
+        const blob = new Blob(chunks, { type });
+        // Safari records mp4, Chrome/Firefox webm or ogg: name the file to match.
+        const ext = type.includes("mp4") ? "m4a" : type.includes("ogg") ? "ogg" : "webm";
         const form = new FormData();
-        form.append("audio", blob, "voice.webm");
+        form.append("audio", blob, `voice.${ext}`);
         setBusy(true);
         try {
           const response = await fetch(`${API_URL}/api/chat/voice`, {

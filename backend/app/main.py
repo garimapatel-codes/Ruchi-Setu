@@ -142,7 +142,7 @@ def _transcribe_voice(msg: InboundMessage) -> list[OutboundMessage]:
     from app.whatsapp import voice
 
     try:
-        msg.text = voice.transcribe(msg.media_id)
+        msg.text = voice.transcribe(msg.media_id, hint=voice.hint_for_phone(msg.phone))
         log.info("Voice note from %s: %s", msg.phone, msg.text)
         return []
     except Exception as exc:  # noqa: BLE001 - any failure: ask her to type instead
