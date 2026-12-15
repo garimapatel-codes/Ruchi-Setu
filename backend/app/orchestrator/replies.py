@@ -25,6 +25,20 @@ REPLIES_EN = {
     '• Log stock, e.g. "made 30 mango 200g today"',
     "ai_down": "Sorry, I couldn't read that just now. Please send it again in a minute.",
     "unclear": "I couldn't read {what}. Please send the full message again.",
+    # Building an order or a batch over a few messages
+    "ask_product_order": "Which product is the order for? ({names})",
+    "ask_product_stock": "Which product did you make? ({names})",
+    "ask_product_unknown": 'I don\'t have "{raw}" in your products. Which one is it? ({names})',
+    "ask_pack": "Which pack of {product}? ({packs})",
+    "ask_qty": "How many {product} ({pack})?",
+    "ask_qty_stock": "How many {product} ({pack}) did you make?",
+    "ask_buyer_name": "Who is this order for? Send the buyer's name.",
+    "ask_buyer_phone_named": "What's {buyer}'s phone number? Send the 10-digit number "
+    "or share their contact.",
+    "ask_date": "When should {buyer} get it? Tap a day or type one (e.g. Monday, 20 Dec).",
+    "didnt_catch": "Sorry, I didn't catch that.",
+    "cancel_hint": 'Send "cancel" anytime to stop.',
+    "draft_dropped": "Okay, I've dropped that. Send a new order or batch whenever you're ready.",
     "unknown_button": "That button has expired. Please send the order again.",
     # Orders
     "ask_buyer_phone": "What's the buyer's WhatsApp number? You can forward their contact.",

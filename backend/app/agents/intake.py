@@ -10,6 +10,7 @@ from datetime import date, timedelta
 from pydantic import ValidationError
 
 from app.agents.llm import AIUnavailable, ask
+from app.agents.matching import repair
 from app.models import IntakeIntent, IntakeResult, ProductRef
 
 _CODE_FENCE = re.compile(r"^```(?:json)?\s*|\s*```$")
@@ -90,4 +91,4 @@ def run_intake(text: str, products: list[ProductRef], today: str) -> IntakeResul
     result = parse_reply(raw)
     if result is None:
         return _failed("unreadable")
-    return _fix_phone(result)
+    return repair(_fix_phone(result), products)

@@ -16,11 +16,10 @@ from app.models import (
     InboundKind,
     InboundMessage,
     IntakeIntent,
-    IntakeResult,
     OrderStatus,
     OutboundMessage,
 )
-from app.orchestrator import product_setup, store
+from app.orchestrator import drafts, product_setup, store
 from app.orchestrator.out import ask as _ask
 from app.orchestrator.out import doc as _doc
 from app.orchestrator.out import nice_date, rupees
@@ -65,6 +64,16 @@ def handle_message(msg: InboundMessage) -> list[OutboundMessage]:
 
     if state == AWAITING_BUYER_PHONE and msg.kind in (InboundKind.contacts, InboundKind.text):
         return _on_buyer_phone(seller, msg, ctx)
+
+    if state in drafts.STATES and msg.kind in (
+        InboundKind.text,
+        InboundKind.audio,
+        InboundKind.contacts,
+    ):
+        refs = store.product_refs(seller["id"])
+        return drafts.on_answer(
+            seller, msg, state, ctx, read_whole=lambda t: run_intake(t, refs, _today(msg))
+        )
 
     if msg.kind == InboundKind.image and msg.media_id:
         return _on_certificate(seller, msg)
@@ -123,64 +132,12 @@ def _on_text(seller, msg: InboundMessage) -> list[OutboundMessage]:
     result = run_intake(msg.text, store.product_refs(seller["id"]), _today(msg))
 
     if result.intent == IntakeIntent.new_order:
-        return _new_order(seller, msg, result)
+        return drafts.start_order(seller, msg.phone, result, _today(msg))
     if result.intent == IntakeIntent.add_stock:
-        return _new_stock(seller, msg, result)
+        return drafts.start_stock(seller, msg.phone, result, _today(msg))
     if "ai_unavailable" in result.missing_fields:
         return [_text(msg.phone, say("ai_down"))]
     return [_text(msg.phone, say("help"))]
-
-
-def _new_order(seller, msg: InboundMessage, r: IntakeResult) -> list[OutboundMessage]:
-    # Everything except the buyer phone must be readable; otherwise ask for a resend.
-    unclear = [f for f in r.missing_fields if f != "buyer_phone"]
-    if not r.items or any(not (i.product_id and i.pack_size_label and i.quantity) for i in r.items):
-        unclear.append("the products, pack sizes or quantities")
-    if not r.delivery_date:
-        unclear.append("the delivery date")
-    if not r.buyer_name:
-        unclear.append("the buyer's name")
-    if unclear:
-        return [_text(msg.phone, say("unclear", what=", ".join(dict.fromkeys(unclear))))]
-
-    lines = []
-    for item in r.items:
-        prod = store.product(item.product_id)
-        pack = store.pack_size(item.product_id, item.pack_size_label)
-        if prod is None or pack is None or prod["seller_id"] != seller["id"]:
-            return [_text(msg.phone, say("unclear", what=f'"{item.product_name_raw}"'))]
-        if pack["mrp_paise"] is None:
-            return [_text(msg.phone, say("no_mrp", product=prod["name"], pack=pack["label"]))]
-        price = item.sale_price_paise or pack["mrp_paise"]
-        if price > pack["mrp_paise"]:
-            return [
-                _text(
-                    msg.phone,
-                    say(
-                        "above_mrp",
-                        product=prod["name"],
-                        pack=pack["label"],
-                        price=price // 100,
-                        mrp=pack["mrp_paise"] // 100,
-                    ),
-                )
-            ]
-        lines.append((prod["id"], pack["id"], item.quantity, price))
-
-    if not r.buyer_phone:
-        order_id = store.create_order(
-            seller["id"], None, r.delivery_date, lines, OrderStatus.awaiting_buyer_phone
-        )
-        store.set_state(
-            msg.phone, AWAITING_BUYER_PHONE, {"order_id": order_id, "buyer_name": r.buyer_name}
-        )
-        return [_text(msg.phone, say("ask_buyer_phone"))]
-
-    buyer_id = store.upsert_buyer(seller["id"], r.buyer_name, r.buyer_phone)
-    order_id = store.create_order(
-        seller["id"], buyer_id, r.delivery_date, lines, OrderStatus.awaiting_confirm
-    )
-    return _send_summary(msg.phone, order_id)
 
 
 def _on_buyer_phone(seller, msg: InboundMessage, ctx: dict) -> list[OutboundMessage]:
@@ -216,31 +173,31 @@ def _send_summary(seller_phone: str, order_id: int) -> list[OutboundMessage]:
 # --- stock-in ----------------------------------------------------------------
 
 
-def _new_stock(seller, msg: InboundMessage, r: IntakeResult) -> list[OutboundMessage]:
-    s = r.stock
-    if s is None or not (s.product_id and s.pack_size_label and s.quantity):
-        return [_text(msg.phone, say("unclear", what="the product, pack size or quantity"))]
-    prod = store.product(s.product_id)
-    pack = store.pack_size(s.product_id, s.pack_size_label)
+def _stock_confirm(seller, phone: str, d: dict) -> list[OutboundMessage]:
+    """All of product, pack and quantity known: show the batch and ask to add it."""
+    prod = store.product(d["product_id"])
+    pack = store.pack_size(d["product_id"], d["pack"])
     if prod is None or pack is None or prod["seller_id"] != seller["id"]:
-        return [_text(msg.phone, say("unclear", what=f'"{s.product_name_raw}"'))]
+        store.set_state(phone, IDLE)
+        return [_text(phone, say("unclear", what="that product"))]
     if not prod["shelf_life_days"]:
-        return [_text(msg.phone, say("no_shelf_life", product=prod["name"]))]
+        store.set_state(phone, IDLE)
+        return [_text(phone, say("no_shelf_life", product=prod["name"]))]
 
-    made_on = s.made_on or _today(msg)
+    made_on = d["made_on"]
     best = date.fromisoformat(made_on).toordinal() + prod["shelf_life_days"]
-    draft = {"product_id": prod["id"], "pack_size_id": pack["id"], "qty": s.quantity}
+    draft = {"product_id": prod["id"], "pack_size_id": pack["id"], "qty": d["qty"]}
     draft["made_on"] = made_on
-    store.set_state(msg.phone, AWAITING_STOCK_OK, {"stock": draft})
+    store.set_state(phone, AWAITING_STOCK_OK, {"stock": draft})
     text = say(
         "stock_confirm",
-        qty=s.quantity,
+        qty=d["qty"],
         product=prod["name"],
         pack=pack["label"],
         made=nice_date(made_on),
         best=nice_date(date.fromordinal(best).isoformat()),
     )
-    return [_ask(msg.phone, text, ("STOCK_OK", 0))]
+    return [_ask(phone, text, ("STOCK_OK", 0))]
 
 
 # --- buttons -----------------------------------------------------------------
@@ -254,6 +211,9 @@ def _on_button(seller, msg: InboundMessage, state: str, ctx: dict) -> list[Outbo
         return _add_batch(seller, phone, ctx["stock"])
     if action in ("PRICE_OK", "PRICE_EDIT") and raw_id.isdigit():
         return product_setup.on_button(seller, phone, action, int(raw_id))
+    if action in drafts.PICK_ACTIONS:
+        picked = drafts.on_pick(seller, phone, action, raw_id, state, ctx)
+        return picked if picked is not None else [_text(phone, say("unknown_button"))]
 
     order = store.order(int(raw_id), seller["id"]) if raw_id.isdigit() else None
     if order is None:

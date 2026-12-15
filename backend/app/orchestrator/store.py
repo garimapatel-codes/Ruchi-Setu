@@ -340,3 +340,35 @@ def confirm_product(product_id: int) -> None:
 def set_mrp(pack_size_id: int, mrp_paise: int) -> None:
     with get_conn() as conn:
         conn.execute("UPDATE pack_sizes SET mrp_paise = ? WHERE id = ?", (mrp_paise, pack_size_id))
+
+
+def packs_for(product_id: int):
+    with get_conn() as conn:
+        return conn.execute(
+            "SELECT * FROM pack_sizes WHERE product_id = ? ORDER BY id", (product_id,)
+        ).fetchall()
+
+
+def pack_size_by_id(pack_size_id: int):
+    with get_conn() as conn:
+        return conn.execute("SELECT * FROM pack_sizes WHERE id = ?", (pack_size_id,)).fetchone()
+
+
+def find_buyer_by_name(seller_id: int, name: str):
+    """A buyer this seller has sold to before, by name (ignoring case and spaces)."""
+    wanted = " ".join((name or "").lower().split())
+    if not wanted:
+        return None
+    with get_conn() as conn:
+        rows = conn.execute(
+            "SELECT * FROM buyers WHERE seller_id = ? ORDER BY id DESC", (seller_id,)
+        ).fetchall()
+    same = [r for r in rows if " ".join(r["name"].lower().split()) == wanted]
+    return same[0] if len(same) == 1 else None
+
+
+def find_buyer_by_phone(seller_id: int, phone: str):
+    with get_conn() as conn:
+        return conn.execute(
+            "SELECT * FROM buyers WHERE seller_id = ? AND phone = ?", (seller_id, phone)
+        ).fetchone()

@@ -204,19 +204,27 @@ def test_yes_reserves_and_sends_labels_then_approve_reaches_buyer(fakes):
 
 
 def test_missing_buyer_phone_is_asked_then_contact_card_continues(fakes):
-    fakes["intake"] = order_intake(phone=None)
-    out = router.handle_message(text("Ramesh wants 24 mango by Friday"))
-    assert "buyer's WhatsApp number" in out[0].text
+    fakes["intake"] = order_intake(phone=None).model_copy(update={"buyer_name": "Meena Stores"})
+    out = router.handle_message(text("Meena Stores wants 24 mango by Friday"))
+    assert "What's Meena Stores's phone number?" in out[0].text
 
     contact = InboundMessage(
         phone=SELLER,
         kind=InboundKind.contacts,
-        contact_name="Ramesh Stores",
-        contact_phone="+91 99000 00002",
+        contact_name="Meena Stores",
+        contact_phone="+91 99000 00077",
         received_at=f"{TODAY}T10:02:00",
     )
     out = router.handle_message(contact)
     assert out[0].buttons[0].id.startswith("YES:")
+
+
+def test_a_buyer_sold_to_before_is_remembered(fakes):
+    """Ramesh Stores is in the demo data, so his number isn't asked again."""
+    fakes["intake"] = order_intake(phone=None)
+    out = router.handle_message(text("Ramesh wants 24 mango by Friday"))
+    assert out[0].buttons[0].id.startswith("YES:")
+    assert "for Ramesh Stores" in out[0].text
 
 
 def test_no_cancels_and_gives_jars_back(fakes):
