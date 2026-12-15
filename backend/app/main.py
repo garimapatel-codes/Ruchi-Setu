@@ -27,12 +27,16 @@ logging.basicConfig(level=logging.INFO)
 log = logging.getLogger(__name__)
 app = FastAPI(title="Ruchi-Setu")
 
+# Websites allowed to call this API: local dev plus the deployed website(s),
+# e.g. CORS_ORIGINS=https://ruchi-setu.onrender.com (comma-separated).
+_origins = ["http://localhost:5173", "http://127.0.0.1:5173"]
+_origins += [o.strip().rstrip("/") for o in os.getenv("CORS_ORIGINS", "").split(",") if o.strip()]
+if os.getenv("DASHBOARD_URL"):
+    _origins.append(os.environ["DASHBOARD_URL"].strip().rstrip("/"))
+
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=[
-        "http://localhost:5173",
-        "http://127.0.0.1:5173",
-    ],
+    allow_origins=sorted(set(_origins)),
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
@@ -48,6 +52,22 @@ for _module in (products, stock, orders, fssai, public):
 @app.on_event("startup")
 def startup() -> None:
     init_db()
+    _seed_demo_if_empty()
+
+
+def _seed_demo_if_empty() -> None:
+    """On free hosting the database file is wiped on every restart. With
+    SEED_DEMO_ON_EMPTY=1 the demo seller and products are loaded again, but
+    only when there are no sellers at all (never over real data)."""
+    if os.getenv("SEED_DEMO_ON_EMPTY") != "1":
+        return
+    with get_conn() as conn:
+        if conn.execute("SELECT COUNT(*) FROM sellers").fetchone()[0]:
+            return
+    from app.db.seed import seed
+
+    log.warning("Database is empty: loading demo data (SEED_DEMO_ON_EMPTY=1).")
+    seed()
 
 
 @app.get("/health")
