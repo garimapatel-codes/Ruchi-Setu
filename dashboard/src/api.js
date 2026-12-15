@@ -84,12 +84,13 @@ export function formatDate(iso) {
 }
 
 // Backend order status -> words on the website.
+// Backend order status -> the words a seller sees on every page.
 export const ORDER_STATUS = {
-  awaiting_buyer_phone: "Pending",
-  awaiting_confirm: "Pending",
-  short: "Short",
-  label_pending: "Labels Ready",
-  approved: "Confirmed",
+  awaiting_buyer_phone: "Needs buyer phone",
+  awaiting_confirm: "Waiting for confirm",
+  short: "Stock short",
+  label_pending: "Labels ready",
+  approved: "Approved",
   delivered: "Delivered",
   cancelled: "Cancelled",
 };

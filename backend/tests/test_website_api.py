@@ -457,3 +457,11 @@ def test_demo_seller_phone_comes_from_env(tmp_path, monkeypatch):
     with get_conn() as conn:
         phone = conn.execute("SELECT phone FROM sellers WHERE id = 1").fetchone()[0]
     assert phone == "919812345678"
+
+
+def test_demo_order_with_seeded_reservation_can_be_confirmed(api):
+    """The demo data reserves stock for order 1; confirming it must not crash."""
+    response = api.post("/api/orders/1/confirm")
+
+    assert response.status_code == 200
+    assert response.json()

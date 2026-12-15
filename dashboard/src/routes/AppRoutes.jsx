@@ -14,6 +14,7 @@ import LabelGenerationPage from "../pages/LabelGenerationPage";
 import ForgotPasswordPage from "../pages/ForgotPasswordPage";
 import ResetPasswordPage from "../pages/ResetPasswordPage";
 import AssistantPage from "../pages/AssistantPage";
+import RequireLogin from "../components/RequireLogin";
 
 
 function NotFoundPage() {
@@ -30,17 +31,17 @@ function AppRoutes() {
                     <Route path="/" element={<HomePage />} />
                     <Route path="/register" element={<RegisterPage />} />
                     <Route path="/login" element={<LoginPage />} />
-                    <Route path="/seller" element={<SellerDashboard />} />
-                    <Route path="/seller/profile" element={<SellerProfilePage />} />
-                    <Route path="/seller/products" element={<ProductsPage />} />
-                    <Route path="/seller/stock" element={<StockPage />} />
-                    <Route path="/seller/orders" element={<OrdersPage />} />
-                    <Route path="*" element={<NotFoundPage />} />
-                    <Route path="/batch/:batchNo" element={<BatchLookupPage />} />
-                    <Route path="/seller/labels" element={<LabelGenerationPage />}/>
-                    <Route path="/seller/assistant" element={<AssistantPage />} />
+                    <Route path="/seller" element={<RequireLogin><SellerDashboard /></RequireLogin>} />
+                    <Route path="/seller/profile" element={<RequireLogin><SellerProfilePage /></RequireLogin>} />
+                    <Route path="/seller/products" element={<RequireLogin><ProductsPage /></RequireLogin>} />
+                    <Route path="/seller/stock" element={<RequireLogin><StockPage /></RequireLogin>} />
+                    <Route path="/seller/orders" element={<RequireLogin><OrdersPage /></RequireLogin>} />
+                    <Route path="/batch/:batchNo" element={<RequireLogin><BatchLookupPage /></RequireLogin>} />
+                    <Route path="/seller/labels" element={<RequireLogin><LabelGenerationPage /></RequireLogin>} />
+                    <Route path="/seller/assistant" element={<RequireLogin><AssistantPage /></RequireLogin>} />
                     <Route path="/forgot-password" element={<ForgotPasswordPage />} />
                     <Route path="/reset-password" element={<ResetPasswordPage />} />
+                    <Route path="*" element={<NotFoundPage />} />
                 </Routes>
             </div>
         </div>

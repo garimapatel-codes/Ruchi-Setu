@@ -3,7 +3,13 @@ from app.models import Allocation, Batch, ItemReserve, ReserveResult
 
 
 def reserve(order_id: int) -> ReserveResult:
-    """Reserve jars for every order item, oldest batch first, skip expired."""
+    """Reserve jars for every order item, oldest batch first, skip expired.
+
+    Safe to call again for the same order: any earlier reservation is put
+    back first, so jars are never taken twice.
+    """
+
+    release(order_id)
 
     with get_conn() as conn:
         order = conn.execute(

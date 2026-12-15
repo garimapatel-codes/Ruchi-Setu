@@ -2,18 +2,8 @@ import { useCallback, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import SellerLayout from "../components/SellerLayout";
 
-import { API_URL as API_BASE } from "../api";
+import { API_URL as API_BASE, ORDER_STATUS as STATUS_WORDS } from "../api";
 
-// Backend status -> words a seller understands.
-const STATUS_WORDS = {
-  awaiting_buyer_phone: "Needs buyer phone",
-  awaiting_confirm: "Waiting for confirm",
-  short: "Stock short",
-  label_pending: "Labels ready",
-  approved: "Approved",
-  delivered: "Delivered",
-  cancelled: "Cancelled",
-};
 
 const STATUS_BADGE = {
   awaiting_buyer_phone: "bg-amber-100 text-amber-800",

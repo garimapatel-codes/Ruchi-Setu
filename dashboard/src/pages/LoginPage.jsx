@@ -1,10 +1,11 @@
 
 import { useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { API_URL } from '../api';
 
 function LoginPage() {
   const navigate = useNavigate();
+  const location = useLocation();
 
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -42,8 +43,9 @@ function LoginPage() {
       // Save the login token
       localStorage.setItem('access_token', data.access_token);
 
-      // Redirect to seller dashboard
-      navigate('/seller');
+      // Go back to the page that asked for a login, else the dashboard
+      const from = location.state?.from;
+      navigate(typeof from === 'string' && (from.startsWith('/seller') || from.startsWith('/batch/')) ? from : '/seller', { replace: true });
     } catch {
       setMessage('Could not connect to the backend. Make sure it is running.');
     } finally {

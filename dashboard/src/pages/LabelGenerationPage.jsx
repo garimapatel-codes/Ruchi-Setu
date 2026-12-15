@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import SellerLayout from "../components/SellerLayout";
 
-import { API_URL as API_BASE } from "../api";
+import { API_URL as API_BASE, ORDER_STATUS } from "../api";
 
 function formatRupees(paise) {
   if (paise === null || paise === undefined) return "—";
@@ -282,7 +282,7 @@ export default function LabelGenerationPage() {
                 >
                   {orders.map((o) => (
                     <option key={o.id} value={String(o.id)}>
-                      Order #{o.id} — {o.buyer_name || "Buyer"} ({o.delivery_date}) [{o.status}]
+                      Order #{o.id} — {o.buyer_name || "Buyer"} ({o.delivery_date}) [{ORDER_STATUS[o.status] || o.status}]
                     </option>
                   ))}
                 </select>
@@ -292,7 +292,7 @@ export default function LabelGenerationPage() {
                 <>
                   <div className="rounded-lg bg-[#FFF8E9] p-4 text-sm text-[#173D30]">
                     <p className="font-semibold">Order Details</p>
-                    <p className="mt-1">Status: {selectedOrder.status}</p>
+                    <p className="mt-1">Status: {ORDER_STATUS[selectedOrder.status] || selectedOrder.status}</p>
                     <p>Delivery Date: {selectedOrder.delivery_date}</p>
                     <div className="mt-2 space-y-1">
                       {(selectedOrder.items || []).map((item) => (

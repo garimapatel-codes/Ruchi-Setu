@@ -135,3 +135,18 @@ def test_current_stock(monkeypatch, tmp_path):
     assert len(stock) == 2
     assert stock[0].id == first.id
     assert stock[1].id == second.id
+
+
+def test_reserving_twice_never_takes_jars_twice(monkeypatch, tmp_path):
+    setup_database(monkeypatch, tmp_path)
+    batch = create_batch(1, 1, 10, "2026-12-01")
+
+    reserve(1)
+    again = reserve(1)
+
+    assert again.items[0].allocations[0].qty == 8
+    with get_conn() as conn:
+        left = conn.execute("SELECT qty_left FROM batches WHERE id = ?", (batch.id,)).fetchone()
+        rows = conn.execute("SELECT COUNT(*) FROM order_allocations").fetchone()
+    assert left["qty_left"] == 2
+    assert rows[0] == 1

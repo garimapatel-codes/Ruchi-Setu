@@ -1,5 +1,6 @@
 
 import { NavLink, Link } from "react-router-dom";
+import { logout } from "../api";
 
 const navigation = [
   { name: "Dashboard", path: "/seller", icon: "▦" },
@@ -52,6 +53,13 @@ export default function SellerLayout({ children }) {
           >
             ← Back to Homepage
           </Link>
+          <button
+            type="button"
+            onClick={logout}
+            className="mt-4 block text-sm text-green-200 hover:text-white"
+          >
+            Log out
+          </button>
         </div>
       </aside>
 
