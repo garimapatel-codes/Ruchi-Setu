@@ -444,3 +444,16 @@ def test_cancel_order_from_website(api):
     order = next(o for o in api.get("/api/orders").json() if o["id"] == order_id)
     assert order["status"] == "cancelled"
     assert api.post(f"/api/orders/{order_id}/cancel").status_code == 409
+
+
+def test_demo_seller_phone_comes_from_env(tmp_path, monkeypatch):
+    from app.db import conn as db_conn
+    from app.db import get_conn
+    from app.db.seed import seed
+
+    monkeypatch.setattr(db_conn, "DB_PATH", str(tmp_path / "phone.db"))
+    monkeypatch.setenv("DEMO_SELLER_PHONE", "+919812345678")
+    seed()
+    with get_conn() as conn:
+        phone = conn.execute("SELECT phone FROM sellers WHERE id = 1").fetchone()[0]
+    assert phone == "919812345678"

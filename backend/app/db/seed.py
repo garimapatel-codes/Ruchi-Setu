@@ -3,6 +3,7 @@ Run: python -m app.db.seed
 """
 
 import json
+import os
 
 from app.db import get_conn, init_db
 from app.security import hash_password
@@ -10,6 +11,13 @@ from app.tools.stock import reserve
 
 # Demo login: lakshmi@example.com / demo1234
 DEMO_PASSWORD = "demo1234"
+
+
+# Lakshmi's WhatsApp number. Set DEMO_SELLER_PHONE (91 + 10 digits, no +) to
+# your own number so the WhatsApp bot knows you as Lakshmi, even after a reseed.
+def demo_seller_phone() -> str:
+    return os.getenv("DEMO_SELLER_PHONE", "").strip().lstrip("+") or "919900000001"
+
 
 ING_MANGO = [
     {
@@ -158,7 +166,7 @@ def seed() -> None:
             (
                 1,
                 "Lakshmi Home Foods",
-                "919900000001",
+                demo_seller_phone(),
                 "12 Gandhi Road, Vidya Nagar, Hubballi, Karnataka - 580021",
                 "lakshmi@example.com",
                 hash_password(DEMO_PASSWORD),
@@ -320,4 +328,7 @@ def seed() -> None:
 
 
 if __name__ == "__main__":
+    from dotenv import load_dotenv
+
+    load_dotenv()  # so DEMO_SELLER_PHONE in backend/.env is used
     seed()
