@@ -9,7 +9,7 @@ import logging
 from datetime import date, datetime
 from pathlib import Path
 
-from fastapi import APIRouter, HTTPException, Query
+from fastapi import APIRouter, HTTPException, Query, UploadFile
 from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field, model_validator
 
@@ -53,7 +53,15 @@ def chat_as_seller(seller, text: str | None = None, button: str | None = None) -
     to_seller = []
     for out in replies:
         if out.to == seller["phone"]:
-            to_seller.append(out.model_dump())
+            reply = out.model_dump()
+            if out.document_path:  # let the website download the label PDF
+                with get_conn() as conn:
+                    row = conn.execute(
+                        "SELECT id FROM labels WHERE pdf_path = ? ORDER BY id DESC LIMIT 1",
+                        (out.document_path,),
+                    ).fetchone()
+                reply["label_id"] = row["id"] if row else None
+            to_seller.append(reply)
         else:  # buyer messages still go out on WhatsApp
             try:
                 send(out)
@@ -66,6 +74,19 @@ def chat_as_seller(seller, text: str | None = None, button: str | None = None) -
 def chat(body: ChatIn, seller: Seller) -> list[dict]:
     """Talk to the bot from the website. Returns the bot's replies (text, buttons, PDFs)."""
     return chat_as_seller(seller, body.text, body.button)
+
+
+@router.post("/chat/voice")
+async def chat_voice(audio: UploadFile, seller: Seller) -> dict:
+    """Voice note from the website: transcribe it, then handle it like typed text."""
+    from app.whatsapp import voice
+
+    data = await audio.read()
+    try:
+        text = voice.transcribe_bytes(data, audio.filename or "voice.webm")
+    except voice.VoiceError as exc:
+        raise HTTPException(422, f"Could not understand the voice note: {exc}") from exc
+    return {"transcript": text, "replies": chat_as_seller(seller, text=text)}
 
 
 class OrderLineIn(BaseModel):
@@ -184,6 +205,31 @@ def approve_order(order_id: int, seller: Seller) -> list[dict]:
     if order_row["status"] != OrderStatus.label_pending.value:
         raise HTTPException(409, f"Order cannot be approved from status '{order_row['status']}'.")
     return chat_as_seller(seller, button=f"APPROVE:{order_id}")
+
+
+@router.post("/orders/{order_id}/cancel")
+def cancel_order(order_id: int, seller: Seller) -> list[dict]:
+    """Same as tapping NO on the order summary: the order is cancelled."""
+    order_row = _own(order_id, seller)
+    if order_row["status"] != OrderStatus.awaiting_confirm.value:
+        raise HTTPException(409, f"Order cannot be cancelled from status '{order_row['status']}'.")
+    return chat_as_seller(seller, button=f"NO:{order_id}")
+
+
+@router.post("/orders/{order_id}/deliver")
+def deliver_order(order_id: int, seller: Seller) -> list[dict]:
+    """Seller marks an approved order as handed over to the buyer."""
+    order_row = _own(order_id, seller)
+    if order_row["status"] != OrderStatus.approved.value:
+        raise HTTPException(
+            409, f"Only approved orders can be delivered (this one is '{order_row['status']}')."
+        )
+    with get_conn() as conn:
+        conn.execute(
+            "UPDATE orders SET status = ? WHERE id = ?",
+            (OrderStatus.delivered.value, order_id),
+        )
+    return [{"kind": "text", "text": f"Order #{order_id} marked as delivered."}]
 
 
 @router.post("/orders/{order_id}/redo")

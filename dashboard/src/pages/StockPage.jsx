@@ -7,6 +7,7 @@ import SellerLayout from "../components/SellerLayout";
 // Each batch belongs to one pack size, so "product" here means product + pack.
 function toPageBatch(b) {
   return {
+    id: b.id,
     batchNo: b.batch_no,
     product: `${b.product} · ${b.pack}`,
     productId: b.pack_size_id,
@@ -98,9 +99,21 @@ function StockPage() {
   const [stockHistory, setStockHistory] = useState([]);
 
   const loadStock = () =>
-    Promise.all([api("/api/stock"), api("/api/products")])
-      .then(([stock, productList]) => {
+    Promise.all([api("/api/stock"), api("/api/products"), api("/api/stock/history")])
+      .then(([stock, productList, history]) => {
         setBatches(stock.map(toPageBatch));
+        setStockHistory(
+          history.map((h, index) => ({
+            id: `${h.kind}-${h.batch_id}-${index}`,
+            batchNo: h.batch_no,
+            product: `${h.product} · ${h.pack}`,
+            type: h.kind === "added" ? "Stock Added" : `Corrected${h.reason ? ` (${h.reason})` : ""}`,
+            previous: h.old_qty,
+            updated: h.new_qty,
+            change: h.new_qty - h.old_qty,
+            date: formatIsoDate(h.at),
+          }))
+        );
         // One choice per pack size: "Mango Pickle · 200 g jar".
         setProducts(
           productList.flatMap((p) =>
@@ -134,6 +147,7 @@ function StockPage() {
   const [isUpdateOpen, setIsUpdateOpen] = useState(false);
   const [selectedBatchNo, setSelectedBatchNo] = useState("");
   const [updatedJars, setUpdatedJars] = useState("");
+  const [updateReason, setUpdateReason] = useState("");
   const [updateError, setUpdateError] = useState("");
 
   // FIFO preview state
@@ -227,20 +241,7 @@ function StockPage() {
         made_on: madeOnDate,
       },
     })
-      .then((saved) => {
-        setStockHistory((previous) => [
-          {
-            id: Date.now(),
-            batchNo: saved.batch_no,
-            product: selectedProduct.name,
-            type: "Stock Added",
-            previous: 0,
-            updated: jarCount,
-            change: jarCount,
-            date: formatDate(new Date()),
-          },
-          ...previous,
-        ]);
+      .then(() => {
         setFifoResult(null);
         closeAddStock();
         return loadStock();
@@ -261,6 +262,7 @@ function StockPage() {
     setIsUpdateOpen(false);
     setSelectedBatchNo("");
     setUpdatedJars("");
+    setUpdateReason("");
     setUpdateError("");
   };
 
@@ -286,33 +288,16 @@ function StockPage() {
       return;
     }
 
-    const difference = quantity - currentBatch.jars;
-
-    setBatches((previous) =>
-      previous.map((batch) =>
-        batch.batchNo === selectedBatchNo
-          ? { ...batch, jars: quantity }
-          : batch
-      )
-    );
-
-    // Record stock adjustment in history.
-    setStockHistory((previous) => [
-      {
-        id: Date.now(),
-        batchNo: currentBatch.batchNo,
-        product: currentBatch.product,
-        type: "Stock Adjusted",
-        previous: currentBatch.jars,
-        updated: quantity,
-        change: difference,
-        date: formatDate(new Date()),
-      },
-      ...previous,
-    ]);
-
-    setFifoResult(null);
-    closeUpdateStock();
+    api(`/api/batches/${currentBatch.id}`, {
+      method: "PATCH",
+      body: { qty_left: quantity, reason: updateReason.trim() || null },
+    })
+      .then(() => {
+        setFifoResult(null);
+        closeUpdateStock();
+        return loadStock();
+      })
+      .catch((err) => setUpdateError(err.message));
   };
 
   // FIFO allocation preview. Does not change actual stock.
@@ -543,8 +528,7 @@ function StockPage() {
                 Update Batch Stock
               </h2>
               <p className="mt-1 text-sm text-gray-500">
-                Enter the current number of jars remaining in this batch.
-                (This correction is shown here only; it is not saved yet.)
+                Enter the number of jars you actually have in this batch.
               </p>
             </div>
 
@@ -590,6 +574,18 @@ function StockPage() {
                 placeholder="Enter current quantity"
                 className="w-full rounded-lg border border-gray-300 px-4 py-3 outline-none focus:border-[#245C43]"
                 required
+              />
+            </div>
+
+            <div>
+              <label className="mb-2 block text-sm font-medium text-gray-700">
+                Reason (optional)
+              </label>
+              <input
+                value={updateReason}
+                onChange={(event) => setUpdateReason(event.target.value)}
+                placeholder="e.g. 2 jars broken, recounted"
+                className="w-full rounded-lg border border-gray-300 px-4 py-3 outline-none focus:border-[#245C43]"
               />
             </div>
 

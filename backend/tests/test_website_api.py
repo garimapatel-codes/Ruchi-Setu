@@ -321,3 +321,126 @@ def test_product_from_website_form_survives_refresh(api):
     assert "Ragi Cookies" in names
     saved = api.get(f"/api/products/{created.json()['id']}").json()
     assert saved["pack_sizes"][0]["label"] == "150 g pack"
+
+
+def _ragi(api):
+    body = {
+        "name": "Ragi Cookies",
+        "veg": True,
+        "ingredients": [
+            {"name": "jaggery", "qty_per_batch": 400, "unit": "g", "nutrition_key": "jaggery"},
+            {"name": "eggs", "qty_per_batch": 6, "unit": "pcs"},
+        ],
+        "pack_sizes": [
+            {"label": "150 g pack", "net_qty_g": 150, "mrp_paise": 8000, "units_per_batch": 8}
+        ],
+        "shelf_life_days": 60,
+        "batch_yield_g": 1200,
+    }
+    return api.post("/api/products", json=body).json()
+
+
+def test_edit_prices_makes_costing_work(api):
+    product = _ragi(api)
+    pack = product["pack_sizes"][0]
+    assert "error" in pack["cost"]  # no ingredient prices yet
+
+    res = api.patch(
+        f"/api/products/{product['id']}",
+        json={
+            "ingredient_prices": [
+                {"index": 0, "cost_per_unit_paise": 6000},  # Rs 60 per kg
+                {"index": 1, "cost_per_unit_paise": 700},  # Rs 7 per egg
+            ],
+            "packs": [{"id": pack["id"], "packaging_paise": 500, "mrp_paise": 9000}],
+        },
+    )
+    assert res.status_code == 200
+    updated = res.json()
+    # 0.4 kg x 6000 + 6 x 700 = 6600 paise per batch / 8 packs = 825
+    cost = updated["pack_sizes"][0]["cost"]
+    assert cost["ingredients_paise"] == 825
+    assert cost["total_paise"] == 1325
+    assert updated["pack_sizes"][0]["mrp_paise"] == 9000
+    assert updated["ingredients"][0]["unit"] == "kg"  # 400 g stored as 0.4 kg
+
+
+def test_edit_allergens_and_lab_nutrition(api):
+    product = _ragi(api)
+    pid = product["id"]
+    res = api.patch(
+        f"/api/products/{pid}",
+        json={"allergens": ["Egg", " gluten "], "allergens_confirmed": True},
+    ).json()
+    assert res["allergens"] == ["egg", "gluten"] and res["allergens_confirmed"]
+
+    lab = {"energy_kcal": 450, "protein_g": 7, "total_fat_g": 18}
+    res = api.patch(f"/api/products/{pid}", json={"lab_nutrition": lab}).json()
+    assert res["nutrition"]["energy_kcal"] == 450 and res["nutrition_is_estimate"] is False
+
+    res = api.patch(f"/api/products/{pid}", json={"use_ifct_estimate": True}).json()
+    assert res["nutrition_is_estimate"] is True
+
+
+def test_cannot_edit_another_sellers_product(api):
+    assert api.patch("/api/products/9999", json={}).status_code == 404
+
+
+def test_stock_correction_is_saved_and_logged(api):
+    batch = api.get("/api/stock").json()[0]
+    res = api.patch(
+        f"/api/batches/{batch['id']}",
+        json={"qty_left": batch["qty_left"] - 2, "reason": "2 broken"},
+    )
+    assert res.status_code == 200
+    again = next(b for b in api.get("/api/stock").json() if b["id"] == batch["id"])
+    assert again["qty_left"] == batch["qty_left"] - 2
+    history = api.get("/api/stock/history").json()
+    fix = next(h for h in history if h["kind"] == "corrected")
+    assert fix["old_qty"] == batch["qty_left"] and fix["reason"] == "2 broken"
+    assert api.patch(f"/api/batches/{batch['id']}", json={"qty_left": -1}).status_code == 422
+    assert api.patch("/api/batches/99999", json={"qty_left": 1}).status_code == 404
+
+
+def test_only_approved_orders_can_be_delivered(api):
+    from app.db import get_conn
+
+    order_id = api.get("/api/orders").json()[0]["id"]
+    assert api.post(f"/api/orders/{order_id}/deliver").status_code == 409
+    with get_conn() as conn:
+        conn.execute("UPDATE orders SET status = 'approved' WHERE id = ?", (order_id,))
+    assert api.post(f"/api/orders/{order_id}/deliver").status_code == 200
+    order = next(o for o in api.get("/api/orders").json() if o["id"] == order_id)
+    assert order["status"] == "delivered"
+
+
+def test_forgot_and_reset_password(api, caplog):
+    import re
+
+    api.headers.pop("Authorization", None)
+    unknown = api.post("/api/auth/forgot-password", json={"email": "nobody@example.com"})
+    known = api.post("/api/auth/forgot-password", json={"email": "lakshmi@example.com"})
+    assert unknown.json() == known.json()  # never reveals who is registered
+
+    token = re.search(r"token=([\w-]+)", caplog.text).group(1)
+    bad = api.post("/api/auth/reset-password", json={"token": "x" * 30, "password": "newpass123"})
+    assert bad.status_code == 400
+    ok = api.post("/api/auth/reset-password", json={"token": token, "password": "newpass123"})
+    assert ok.status_code == 200
+    again = api.post("/api/auth/reset-password", json={"token": token, "password": "other12345"})
+    assert again.status_code == 400  # one use only
+
+    login = {"email": "lakshmi@example.com", "password": "newpass123"}
+    assert api.post("/api/auth/login", json=login).status_code == 200
+
+
+def test_cancel_order_from_website(api):
+    from app.db import get_conn
+
+    order_id = api.get("/api/orders").json()[0]["id"]
+    with get_conn() as conn:
+        conn.execute("UPDATE orders SET status = 'awaiting_confirm' WHERE id = ?", (order_id,))
+    assert api.post(f"/api/orders/{order_id}/cancel").status_code == 200
+    order = next(o for o in api.get("/api/orders").json() if o["id"] == order_id)
+    assert order["status"] == "cancelled"
+    assert api.post(f"/api/orders/{order_id}/cancel").status_code == 409

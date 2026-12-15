@@ -1,7 +1,7 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import SellerLayout from "../components/SellerLayout";
 
-const API = "http://127.0.0.1:8000";
+import { API_URL as API } from "../api";
 
 const inputClass =
   "mt-2 w-full rounded-lg border border-gray-300 px-4 py-3 outline-none focus:border-[#245C43]";
@@ -20,15 +20,16 @@ function SellerProfilePage() {
   });
 
   const [certificate, setCertificate] = useState(null);
-  const [certificateUrl, setCertificateUrl] = useState(null);
   const [fssaiStatus, setFssaiStatus] = useState(null);
 
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(Boolean(localStorage.getItem("access_token")));
   const [saving, setSaving] = useState(false);
   const [uploading, setUploading] = useState(false);
 
   const [message, setMessage] = useState("");
-  const [error, setError] = useState("");
+  const [error, setError] = useState(
+    localStorage.getItem("access_token") ? "" : "Please log in to view your business profile."
+  );
 
   const token = localStorage.getItem("access_token");
 
@@ -62,11 +63,7 @@ function SellerProfilePage() {
   }
 
   async function loadProfile() {
-    if (!token) {
-      setError("Please log in to view your business profile.");
-      setLoading(false);
-      return;
-    }
+    if (!token) return; // the message is already shown
 
     try {
       const [profileResponse, statusResponse] = await Promise.all([
@@ -104,21 +101,22 @@ function SellerProfilePage() {
     }
   }
 
+  // Load once after the first render.
   useEffect(() => {
-    loadProfile();
-  }, []);
+    Promise.resolve().then(loadProfile);
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
-  useEffect(() => {
-    if (!certificate) {
-      setCertificateUrl(null);
-      return;
-    }
-
-    const url = URL.createObjectURL(certificate);
-    setCertificateUrl(url);
-
-    return () => URL.revokeObjectURL(url);
-  }, [certificate]);
+  // Preview of the chosen certificate photo (freed when it changes).
+  const certificateUrl = useMemo(
+    () => (certificate ? URL.createObjectURL(certificate) : null),
+    [certificate]
+  );
+  useEffect(
+    () => () => {
+      if (certificateUrl) URL.revokeObjectURL(certificateUrl);
+    },
+    [certificateUrl]
+  );
 
   async function handleSave() {
     setMessage("");

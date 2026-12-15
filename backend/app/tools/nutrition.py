@@ -25,6 +25,26 @@ def to_grams(quantity, unit, key, values=None):
     return None
 
 
+def resolve_key(name: str, key: str | None = None) -> str | None:
+    """Find the IFCT reference entry for an ingredient, or None if there is none.
+
+    Tries the given key, then the name itself ("ragi flour" -> "ragi_flour"),
+    then the everyday names in the file's "_aliases" ("atta" -> "wheat_flour").
+    Never guesses beyond that: an unknown ingredient leaves nutrition unknown.
+    """
+    with REFERENCE_FILE.open(encoding="utf-8") as file:
+        reference = json.load(file)
+    aliases = reference.get("_aliases", {})
+    plain = " ".join((name or "").lower().replace("_", " ").split())
+    candidates = [key, plain.replace(" ", "_"), aliases.get(plain)]
+    if plain.endswith("s"):  # "lemons", "almonds"
+        candidates += [plain[:-1].replace(" ", "_"), aliases.get(plain[:-1])]
+    for candidate in candidates:
+        if candidate and not candidate.startswith("_") and candidate in reference:
+            return candidate
+    return None
+
+
 def estimate(product_id: int) -> NutritionPer100g:
     """Estimate nutrition per 100 g using verified reference values."""
 

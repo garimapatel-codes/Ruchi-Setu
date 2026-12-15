@@ -8,6 +8,7 @@ const navigation = [
   { name: "Stock", path: "/seller/stock", icon: "▤" },
   { name: "Orders", path: "/seller/orders", icon: "☷" },
   { name: "Labels", path: "/seller/labels", icon: "▧" },
+  { name: "Assistant", path: "/seller/assistant", icon: "✉" },
 ];
 
 export default function SellerLayout({ children }) {

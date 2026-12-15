@@ -1,6 +1,6 @@
 """Website API: live stock, adding a batch, batch lookup (SRS FR-40, FR-42)."""
 
-from datetime import date
+from datetime import date, datetime
 
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, Field
@@ -47,6 +47,64 @@ def add_batch(body: BatchIn, seller: Seller) -> dict:
     except ValueError as exc:
         raise HTTPException(422, str(exc)) from exc
     return batch.model_dump()
+
+
+class BatchCorrection(BaseModel):
+    qty_left: int = Field(ge=0)
+    reason: str | None = None
+
+
+@router.patch("/batches/{batch_id}")
+def correct_batch(batch_id: int, body: BatchCorrection, seller: Seller) -> dict:
+    """Fix the jars left in a batch after a physical count (spoilt, broken, miscounted)."""
+    with get_conn() as conn:
+        row = conn.execute(
+            "SELECT b.* FROM batches b JOIN products p ON p.id = b.product_id"
+            " WHERE b.id = ? AND p.seller_id = ?",
+            (batch_id, seller["id"]),
+        ).fetchone()
+        if row is None:
+            raise HTTPException(404, "Batch not found.")
+        conn.execute(
+            "UPDATE batches SET qty_left = ?, qty_made = MAX(qty_made, ?) WHERE id = ?",
+            (body.qty_left, body.qty_left, batch_id),
+        )
+        conn.execute(
+            "INSERT INTO stock_adjustments (batch_id, old_qty, new_qty, reason, created_at)"
+            " VALUES (?, ?, ?, ?, ?)",
+            (
+                batch_id,
+                row["qty_left"],
+                body.qty_left,
+                (body.reason or "").strip() or None,
+                datetime.now().isoformat(timespec="seconds"),
+            ),
+        )
+    return {"id": batch_id, "batch_no": row["batch_no"], "qty_left": body.qty_left}
+
+
+@router.get("/stock/history")
+def stock_history(seller: Seller) -> list[dict]:
+    """New batches and corrections, newest first (for the Stock page)."""
+    with get_conn() as conn:
+        added = conn.execute(
+            "SELECT b.id AS batch_id, b.batch_no, p.name AS product, ps.label AS pack,"
+            " 'added' AS kind, 0 AS old_qty, b.qty_made AS new_qty, NULL AS reason,"
+            " b.made_on AS at"
+            " FROM batches b JOIN products p ON p.id = b.product_id"
+            " JOIN pack_sizes ps ON ps.id = b.pack_size_id WHERE p.seller_id = ?",
+            (seller["id"],),
+        ).fetchall()
+        fixed = conn.execute(
+            "SELECT a.batch_id, b.batch_no, p.name AS product, ps.label AS pack,"
+            " 'corrected' AS kind, a.old_qty, a.new_qty, a.reason, a.created_at AS at"
+            " FROM stock_adjustments a JOIN batches b ON b.id = a.batch_id"
+            " JOIN products p ON p.id = b.product_id"
+            " JOIN pack_sizes ps ON ps.id = b.pack_size_id WHERE p.seller_id = ?",
+            (seller["id"],),
+        ).fetchall()
+    rows = [dict(r) for r in [*added, *fixed]]
+    return sorted(rows, key=lambda r: r["at"], reverse=True)
 
 
 @router.get("/batches/{batch_no}")

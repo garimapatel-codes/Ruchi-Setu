@@ -2,7 +2,18 @@ import { useCallback, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import SellerLayout from "../components/SellerLayout";
 
-const API_BASE = "http://127.0.0.1:8000";
+import { API_URL as API_BASE } from "../api";
+
+// Backend status -> words a seller understands.
+const STATUS_WORDS = {
+  awaiting_buyer_phone: "Needs buyer phone",
+  awaiting_confirm: "Waiting for confirm",
+  short: "Stock short",
+  label_pending: "Labels ready",
+  approved: "Approved",
+  delivered: "Delivered",
+  cancelled: "Cancelled",
+};
 
 const STATUS_BADGE = {
   awaiting_buyer_phone: "bg-amber-100 text-amber-800",
@@ -625,7 +636,7 @@ export default function OrdersPage() {
                           STATUS_BADGE[order.status] || "bg-gray-100 text-gray-700"
                         }`}
                       >
-                        {order.status}
+                        {STATUS_WORDS[order.status] || order.status}
                       </span>
                     </div>
                   </div>
@@ -701,6 +712,32 @@ export default function OrdersPage() {
                         className="rounded-lg bg-[#245C43] px-4 py-2 text-xs font-semibold text-white hover:bg-[#173D30] disabled:bg-gray-400"
                       >
                         {isBusy ? "Working..." : "Confirm & Generate Labels"}
+                      </button>
+                    )}
+
+                    {order.status === "awaiting_confirm" && (
+                      <button
+                        type="button"
+                        disabled={isBusy}
+                        onClick={() =>
+                          runOrderAction(order.id, "cancel", "Could not cancel order.")
+                        }
+                        className="rounded-lg border border-red-300 px-4 py-2 text-xs font-semibold text-red-700 hover:bg-red-50 disabled:opacity-50"
+                      >
+                        Cancel Order
+                      </button>
+                    )}
+
+                    {order.status === "approved" && (
+                      <button
+                        type="button"
+                        disabled={isBusy}
+                        onClick={() =>
+                          runOrderAction(order.id, "deliver", "Could not mark as delivered.")
+                        }
+                        className="rounded-lg bg-[#245C43] px-4 py-2 text-xs font-semibold text-white hover:bg-[#173D30] disabled:bg-gray-400"
+                      >
+                        Mark as Delivered
                       </button>
                     )}
 

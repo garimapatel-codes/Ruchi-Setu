@@ -239,6 +239,15 @@ def _product_code(conn, seller_id: int, name: str) -> str:
     return code
 
 
+def _with_ifct_key(ingredient) -> dict:
+    """Ingredient as stored, with its IFCT reference key matched (or None)."""
+    from app.tools.nutrition import resolve_key
+
+    data = ingredient.model_dump()
+    data["nutrition_key"] = resolve_key(data["name"], data.get("nutrition_key"))
+    return data
+
+
 def save_product(seller_id: int, draft: SetupResult, overheads: list[int]) -> int:
     """Save a finished setup draft: product, its pack sizes and cost settings.
 
@@ -259,7 +268,7 @@ def save_product(seller_id: int, draft: SetupResult, overheads: list[int]) -> in
                 _product_code(conn, seller_id, draft.name),
                 draft.name,
                 int(draft.veg),
-                json.dumps([i.model_dump() for i in draft.ingredients]),
+                json.dumps([_with_ifct_key(i) for i in draft.ingredients]),
                 json.dumps(draft.allergens),
                 draft.storage_instructions,
                 draft.shelf_life_days,

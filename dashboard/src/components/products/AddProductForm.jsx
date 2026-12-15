@@ -5,7 +5,7 @@ const emptyForm = {
   name: "",
   category: "",
   foodType: "Veg",
-  ingredients: [{ name: "", quantity: "" }],
+  ingredients: [{ name: "", quantity: "", unit: "g", price: "" }],
   batchYield: "",
   packSizes: [
     { label: "", netQuantity: "", mrp: "", unitsPerBatch: "" },
@@ -39,7 +39,7 @@ export default function AddProductForm({ onSave, onClose }) {
       ...previous,
       ingredients: [
         ...previous.ingredients,
-        { name: "", quantity: "" },
+        { name: "", quantity: "", unit: "g", price: "" },
       ],
     }));
   };
@@ -106,12 +106,13 @@ export default function AddProductForm({ onSave, onClose }) {
       (ingredient) =>
         ingredient.name.trim() &&
         Number.isFinite(Number(ingredient.quantity)) &&
-        Number(ingredient.quantity) > 0
+        Number(ingredient.quantity) > 0 &&
+        (ingredient.price === "" || Number(ingredient.price) >= 0)
     );
 
     if (!validIngredients) {
       setError(
-        "Please enter a name and positive quantity for every ingredient."
+        "Please enter a name and positive quantity for every ingredient (price can be left empty)."
       );
       return;
     }
@@ -149,6 +150,7 @@ export default function AddProductForm({ onSave, onClose }) {
         ingredients: formData.ingredients.map((item) => ({
           ...item,
           quantity: Number(item.quantity),
+          price: item.price === "" ? null : Number(item.price),
         })),
         batchYield: Number(formData.batchYield),
         packSizes: formData.packSizes.map((pack) => ({
@@ -245,6 +247,10 @@ export default function AddProductForm({ onSave, onClose }) {
           <h3 className="font-semibold text-[#245C43]">
             2. Ingredients and Quantities
           </h3>
+          <p className="w-full text-xs text-gray-500">
+            Amounts for one batch. Add what you pay for each ingredient to get
+            the cost per pack (you can also add prices later).
+          </p>
           <button
             type="button"
             onClick={addIngredient}
@@ -257,7 +263,7 @@ export default function AddProductForm({ onSave, onClose }) {
         {formData.ingredients.map((ingredient, index) => (
           <div
             key={index}
-            className="grid gap-3 sm:grid-cols-[1fr_1fr_auto]"
+            className="grid gap-3 sm:grid-cols-[1.3fr_1fr_1fr_auto]"
           >
             <input
               value={ingredient.name}
@@ -265,10 +271,11 @@ export default function AddProductForm({ onSave, onClose }) {
                 updateIngredient(index, "name", e.target.value)
               }
               placeholder="e.g. Mango"
+              aria-label="Ingredient name"
               className="w-full rounded-xl border border-gray-200 px-4 py-3 outline-none focus:border-[#245C43]"
             />
 
-            <div className="relative">
+            <div className="flex">
               <input
                 type="number"
                 min="0"
@@ -278,11 +285,45 @@ export default function AddProductForm({ onSave, onClose }) {
                   updateIngredient(index, "quantity", e.target.value)
                 }
                 placeholder="e.g. 500"
-                className="w-full rounded-xl border border-gray-200 px-4 py-3 pr-12 outline-none focus:border-[#245C43]"
+                aria-label="Quantity per batch"
+                className="w-full min-w-0 rounded-l-xl border border-gray-200 px-4 py-3 outline-none focus:border-[#245C43]"
               />
-              <span className="absolute right-4 top-3 text-sm text-gray-400">
-                g
-              </span>
+              <select
+                value={ingredient.unit}
+                onChange={(e) =>
+                  updateIngredient(index, "unit", e.target.value)
+                }
+                aria-label="Unit"
+                className="rounded-r-xl border border-l-0 border-gray-200 bg-gray-50 px-2 text-sm"
+              >
+                <option value="g">g</option>
+                <option value="kg">kg</option>
+                <option value="ml">ml</option>
+                <option value="l">l</option>
+                <option value="pcs">pcs</option>
+              </select>
+            </div>
+
+            <div className="relative">
+              <span className="absolute left-4 top-3 text-sm text-gray-400">₹</span>
+              <input
+                type="number"
+                min="0"
+                step="any"
+                value={ingredient.price}
+                onChange={(e) =>
+                  updateIngredient(index, "price", e.target.value)
+                }
+                placeholder={
+                  ingredient.unit === "pcs"
+                    ? "Price per piece"
+                    : ingredient.unit === "ml" || ingredient.unit === "l"
+                      ? "Price per litre"
+                      : "Price per kg"
+                }
+                aria-label="Price"
+                className="w-full rounded-xl border border-gray-200 py-3 pl-8 pr-3 outline-none focus:border-[#245C43]"
+              />
             </div>
 
             <button

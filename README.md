@@ -19,20 +19,49 @@ WhatsApp assistant that helps home food makers sell beyond their town: proper FS
 | Shared contracts (lead only) | Garima Patel | `models.py`, `CONTRACTS.md`, `AGENTS.md` |
 
 ## Run it
+Two terminals. Windows commands shown; on Mac/Linux use `source .venv/bin/activate` and `cp`.
+
+**1. Backend** (http://127.0.0.1:8000, API list at http://127.0.0.1:8000/docs)
 ```bash
 cd backend
-python -m venv .venv && source .venv/bin/activate   # Windows: .venv\Scripts\activate
+python -m venv .venv
+.venv\Scripts\activate           # do this in EVERY new terminal: the prompt shows (.venv)
 pip install -r requirements.txt
-cp ../.env.example .env        # fill in your keys
-python -m app.db.seed          # demo data
-uvicorn app.main:app --reload  # http://localhost:8000/health
-pytest                         # should pass
+copy ..\.env.example .env         # then fill in JWT_SECRET, GROQ_API_KEY, LYZR_* (and WHATSAPP_* if used)
+python -m app.db.seed             # demo data (wipes the demo database)
+pytest                            # all tests should pass
+uvicorn app.main:app --reload
 ```
-To connect WhatsApp locally, expose port 8000 with ngrok and paste `https://<ngrok>/webhook` into the Meta app.
+
+**2. Website** (http://localhost:5173)
+```bash
+cd dashboard
+npm install
+npm run dev
+```
+Log in as **lakshmi@example.com / demo1234**. To point the website at another backend, set `VITE_API_URL` in `dashboard/.env`.
+
+**WhatsApp (optional):** expose port 8000 with ngrok, paste `https://<ngrok>/webhook` into the Meta app, subscribe to **messages**, and add the demo phones to the test number's allowed list.
+
+**Forgot password:** the reset link is sent to the seller's WhatsApp and is always printed in the backend terminal (look for "Password reset link").
+
+## What works where
+| Feature | WhatsApp | Website |
+|---|---|---|
+| FSSAI certificate photo → checked status | ✅ | ✅ Profile |
+| Add product (recipe → questions → price check) | ✅ "add product" | ✅ Products form / Assistant |
+| Ingredient prices, pack costs, MRP → cost per pack and minimum price | ✅ | ✅ Products → Set Costing |
+| Nutrition from IFCT 2017 (or seller's lab report), allergens | ✅ | ✅ Products → Review / Edit |
+| Stock-in ("made 30 jars today"), stock corrections | ✅ | ✅ Stock |
+| Orders → oldest jars first → shortfall plan or labels | ✅ | ✅ Orders / Assistant |
+| FSSAI label PDF with QR → approve / redo | ✅ | ✅ Orders, Labels |
+| Mark delivered, cancel | — | ✅ Orders |
+| Voice notes (English) | ✅ | ✅ Assistant 🎤 |
+| Public batch page from the QR (no buyer details) | `/p/<batch>` | `/batch/<batch>` (seller view) |
 
 ## Scope
-- **Now:** English text on WhatsApp + website. Everything on the slides: FSSAI check, products with MRP and cost per jar, nutrition, stock-in, multi-item orders, oldest-jars-first, shortfall + delay message, FSSAI labels with QR, buyer message, dashboard and setup forms.
-- **Phase 2:** voice notes, Hindi. (Already designed for — see CONTRACTS.md §9.)
+- **Now:** English text and voice notes on WhatsApp + website. Everything on the slides: FSSAI check, products with MRP and cost per jar, nutrition, stock-in, multi-item orders, oldest-jars-first, shortfall + delay message, FSSAI labels with QR, buyer message, dashboard and setup forms.
+- **Phase 2:** Hindi. (Already designed for — see CONTRACTS.md §9.)
 - **Later:** real deployment — see [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md).
 
 ## Build order

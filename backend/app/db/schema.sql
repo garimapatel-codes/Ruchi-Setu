@@ -161,3 +161,22 @@ CREATE TABLE IF NOT EXISTS whatsapp_statuses (
     timestamp     TEXT NOT NULL,
     created_at    TEXT NOT NULL
 );
+
+-- Stock corrections made from the website (counted jars differ from the app).
+CREATE TABLE IF NOT EXISTS stock_adjustments (
+    id          INTEGER PRIMARY KEY,
+    batch_id    INTEGER NOT NULL REFERENCES batches(id),
+    old_qty     INTEGER NOT NULL,
+    new_qty     INTEGER NOT NULL,
+    reason      TEXT,
+    created_at  TEXT NOT NULL
+);
+
+-- Forgot-password links. Only a hash of the token is stored; one use, 30 minutes.
+CREATE TABLE IF NOT EXISTS password_resets (
+    id          INTEGER PRIMARY KEY,
+    seller_id   INTEGER NOT NULL REFERENCES sellers(id),
+    token_hash  TEXT NOT NULL UNIQUE,
+    expires_at  TEXT NOT NULL,
+    used        INTEGER NOT NULL DEFAULT 0
+);

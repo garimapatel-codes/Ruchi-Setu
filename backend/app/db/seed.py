@@ -127,6 +127,8 @@ def seed() -> None:
     with get_conn() as c:
         # Demo-only reset. Never run this against real seller data.
         for t in [
+            "stock_adjustments",
+            "password_resets",
             "messages",
             "conversation_state",
             "labels",

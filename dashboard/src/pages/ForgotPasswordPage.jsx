@@ -1,6 +1,7 @@
 
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
+import { API_URL } from '../api';
 
 function ForgotPasswordPage() {
   const [email, setEmail] = useState('');
@@ -17,9 +18,12 @@ function ForgotPasswordPage() {
     setIsLoading(true);
 
     try {
-      // TODO: Connect this to the backend password-reset endpoint.
-      // This currently demonstrates the frontend success state only.
-      await new Promise((resolve) => setTimeout(resolve, 700));
+      const response = await fetch(`${API_URL}/api/auth/forgot-password`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email: email.trim() }),
+      });
+      if (!response.ok) throw new Error('failed');
       setSubmitted(true);
     } catch {
       setMessage('Something went wrong. Please try again.');

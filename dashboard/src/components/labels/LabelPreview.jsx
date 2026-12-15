@@ -39,18 +39,14 @@ function LabelPreview({ labelData }) {
         if (active) {
           setQrCode(qr);
         }
-      } catch (error) {
+      } catch {
         if (active) {
           setQrError("Unable to generate QR code.");
         }
       }
     }
 
-    if (batchNumber) {
-      generateQR();
-    } else {
-      setQrCode("");
-    }
+    if (batchNumber) generateQR();
 
     return () => {
       active = false;

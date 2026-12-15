@@ -19,7 +19,7 @@ from fastapi.responses import PlainTextResponse
 from app.api import auth, fssai, orders, products, public, stock
 from app.api.sellers import router as sellers_router
 from app.db import get_conn, init_db
-from app.models import InboundMessage, OutboundMessage
+from app.models import InboundKind, InboundMessage, OutboundKind, OutboundMessage
 
 load_dotenv()
 
@@ -137,12 +137,39 @@ def _update_webhook_status(message_id: str | None, status: str, error: str | Non
         )
 
 
+def _transcribe_voice(msg: InboundMessage) -> list[OutboundMessage]:
+    """Fill msg.text from the voice note. Returns a reply only if that failed."""
+    from app.whatsapp import voice
+
+    try:
+        msg.text = voice.transcribe(msg.media_id)
+        log.info("Voice note from %s: %s", msg.phone, msg.text)
+        return []
+    except Exception as exc:  # noqa: BLE001 - any failure: ask her to type instead
+        log.warning("Could not transcribe voice note %s: %s", msg.media_id, exc)
+        return [
+            OutboundMessage(
+                to=msg.phone,
+                kind=OutboundKind.text,
+                text="Sorry, I couldn't understand that voice note. Please type the message.",
+            )
+        ]
+
+
 def _process_messages(messages: list[InboundMessage]) -> None:
     from app.orchestrator import handle_message
     from app.whatsapp import send
 
     for msg in messages:
         try:
+            if msg.kind == InboundKind.audio and msg.media_id and not msg.text:
+                replies = _transcribe_voice(msg)
+                if replies:  # could not hear it: tell the seller, skip the bot
+                    for out in replies:
+                        send(out)
+                        _record_outbound(out)
+                    _update_webhook_status(msg.message_id, "processed")
+                    continue
             for out in handle_message(msg):
                 send(out)
                 _record_outbound(out)

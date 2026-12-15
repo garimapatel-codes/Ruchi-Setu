@@ -1,8 +1,12 @@
 
 import { useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
+import { API_URL } from '../api';
 
 function ResetPasswordPage() {
+  const [searchParams] = useSearchParams();
+  const token = searchParams.get('token') || '';
+  const [isSaving, setIsSaving] = useState(false);
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
@@ -13,9 +17,14 @@ function ResetPasswordPage() {
   const inputClass =
     'w-full mt-2 rounded-lg border border-[#E5DFD3] bg-white px-4 py-3 text-[#173D30] outline-none transition focus:border-[#245C43] focus:ring-2 focus:ring-[#245C43]/10';
 
-  function handleSubmit(event) {
+  async function handleSubmit(event) {
     event.preventDefault();
     setError('');
+
+    if (!token) {
+      setError('This page needs the reset link from your WhatsApp. Please request a new link.');
+      return;
+    }
 
     if (password.length < 8) {
       setError('Password must be at least 8 characters long.');
@@ -27,8 +36,28 @@ function ResetPasswordPage() {
       return;
     }
 
-    // TODO: Send the reset token and new password to the backend.
-    setIsUpdated(true);
+    setIsSaving(true);
+    try {
+      const response = await fetch(`${API_URL}/api/auth/reset-password`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ token, password }),
+      });
+      const data = await response.json().catch(() => null);
+      if (!response.ok) {
+        setError(
+          typeof data?.detail === 'string'
+            ? data.detail
+            : 'Could not change the password. Please request a new link.'
+        );
+        return;
+      }
+      setIsUpdated(true);
+    } catch {
+      setError('Could not connect to the server. Please try again.');
+    } finally {
+      setIsSaving(false);
+    }
   }
 
   return (
@@ -127,9 +156,10 @@ function ResetPasswordPage() {
 
                 <button
                   type="submit"
-                  className="w-full rounded-lg bg-[#173D30] px-6 py-3.5 font-semibold text-white transition hover:bg-[#245C43]"
+                  disabled={isSaving}
+                  className="w-full rounded-lg bg-[#173D30] px-6 py-3.5 font-semibold text-white transition hover:bg-[#245C43] disabled:bg-gray-400"
                 >
-                  Update Password
+                  {isSaving ? 'Updating...' : 'Update Password'}
                 </button>
               </form>
             </>

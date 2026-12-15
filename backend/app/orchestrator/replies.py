@@ -38,7 +38,7 @@ REPLIES_EN = {
     "label_failed": "Stock is reserved, but I couldn't make the labels. The team has been told.",
     "shortfall": "Not enough stock.\n{lines}\nCook: {ingredients}\nReady by {ready}.\n\n"
     'Message for {buyer}:\n"{draft}"',
-    "cancelled": "Order cancelled, jars put back. What should I change?",
+    "cancelled": "Order cancelled. Send the corrected order whenever you are ready.",
     "ask_what_to_fix": "Okay, what's wrong? Send the corrected order and I'll make new labels.",
     "approved_seller": "Sent to {buyer} ✓",
     "buyer_note": "Namaste {buyer}! Your order from {seller} is ready.\n{story}",

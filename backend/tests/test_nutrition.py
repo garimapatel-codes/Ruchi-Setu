@@ -161,3 +161,11 @@ def test_real_reference_file_is_filled():
             continue
         assert entry.get("source"), f"{key} has no source"
         assert entry["energy_kcal"] is not None, f"{key} has no energy"
+
+
+def test_everyday_ingredient_names_find_their_ifct_entry():
+    assert nutrition.resolve_key("Ragi flour") == "ragi"
+    assert nutrition.resolve_key("atta") == "wheat_flour"
+    assert nutrition.resolve_key("Lemons") == "lemon"
+    assert nutrition.resolve_key("jaggery", "jaggery") == "jaggery"
+    assert nutrition.resolve_key("dragon fruit") is None  # never guessed

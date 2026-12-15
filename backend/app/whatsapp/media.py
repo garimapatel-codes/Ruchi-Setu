@@ -8,6 +8,15 @@ log = logging.getLogger(__name__)
 
 MAX_MEDIA_BYTES = 8 * 1024 * 1024
 ALLOWED_CONTENT_TYPES = {"image/jpeg", "image/jpg", "image/png", "image/webp"}
+# WhatsApp voice notes are OGG/Opus; other phones may send AAC/MP4/MPEG audio.
+AUDIO_CONTENT_TYPES = {
+    "audio/ogg",
+    "audio/opus",
+    "audio/mpeg",
+    "audio/mp4",
+    "audio/aac",
+    "audio/amr",
+}
 _SAFE_MEDIA_ID = re.compile(r"^[A-Za-z0-9_-]{1,128}$")
 
 
@@ -19,8 +28,11 @@ def _token() -> str | None:
     return os.getenv("WHATSAPP_TOKEN") or os.getenv("WHATSAPP_ACCESS_TOKEN")
 
 
-def download_media(media_id: str) -> bytes:
-    """Download an image sent on WhatsApp, validating ID, content type, and size."""
+def download_media(media_id: str, allowed: set[str] = ALLOWED_CONTENT_TYPES) -> bytes:
+    """Download an image (or, with `allowed`, a voice note) sent on WhatsApp.
+
+    Validates the ID, content type and size.
+    """
     if not media_id or not _SAFE_MEDIA_ID.fullmatch(media_id):
         raise ValueError("Invalid WhatsApp media ID")
 
@@ -52,7 +64,7 @@ def download_media(media_id: str) -> bytes:
 
     resp_headers = getattr(media_response, "headers", None) or {}
     content_type = resp_headers.get("content-type", "").split(";")[0].strip().lower()
-    if content_type and content_type not in ALLOWED_CONTENT_TYPES:
+    if content_type and content_type not in allowed:
         raise ValueError(f"Unsupported media content type: {content_type}")
 
     content_length = resp_headers.get("content-length")

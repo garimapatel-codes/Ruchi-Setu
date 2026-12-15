@@ -4,7 +4,7 @@ from app.models import InboundKind, InboundMessage
 
 
 def parse_webhook(payload: dict) -> list[InboundMessage]:
-    """Parse incoming WhatsApp text, image, contacts, and interactive button replies."""
+    """Parse incoming WhatsApp text, image, voice note, contacts and button replies."""
     if not isinstance(payload, dict):
         return []
 
@@ -61,6 +61,20 @@ def parse_webhook(payload: dict) -> list[InboundMessage]:
                             InboundMessage(
                                 phone=phone,
                                 kind=InboundKind.image,
+                                message_id=message_id,
+                                media_id=media_id,
+                                received_at=received_at,
+                            )
+                        )
+                elif message_type == "audio":
+                    audio = item.get("audio") or {}
+                    media_id = audio.get("id")
+
+                    if media_id:
+                        messages.append(
+                            InboundMessage(
+                                phone=phone,
+                                kind=InboundKind.audio,
                                 message_id=message_id,
                                 media_id=media_id,
                                 received_at=received_at,

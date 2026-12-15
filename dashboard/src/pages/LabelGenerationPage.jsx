@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import SellerLayout from "../components/SellerLayout";
 
-const API_BASE = "http://127.0.0.1:8000";
+import { API_URL as API_BASE } from "../api";
 
 function formatRupees(paise) {
   if (paise === null || paise === undefined) return "—";
@@ -69,7 +69,12 @@ export default function LabelGenerationPage() {
       }
 
       const ordersData = await ordersRes.json();
-      const list = Array.isArray(ordersData) ? ordersData : [];
+      // Only orders that have stock set aside can have labels.
+      // Orders waiting for approval come first.
+      const rank = { label_pending: 0, approved: 1, delivered: 2 };
+      const list = (Array.isArray(ordersData) ? ordersData : [])
+        .filter((o) => o.status in rank)
+        .sort((a, b) => rank[a.status] - rank[b.status] || b.id - a.id);
       setOrders(list);
       setSelectedOrderId((prev) => {
         if (prev && list.some((o) => String(o.id) === String(prev))) return prev;
@@ -255,11 +260,11 @@ export default function LabelGenerationPage() {
           <div className="rounded-xl bg-white p-8 text-center text-gray-600">Loading orders...</div>
         ) : orders.length === 0 ? (
           <div className="rounded-xl bg-white p-8 text-center text-gray-600">
-            No orders available yet. Create an order on the{" "}
+            No orders with labels yet. Confirm an order on the{" "}
             <Link to="/seller/orders" className="font-semibold text-[#245C43] underline">
               Orders page
-            </Link>
-            .
+            </Link>{" "}
+            and its labels will appear here.
           </div>
         ) : (
           <div className="grid gap-8 lg:grid-cols-2">
@@ -310,7 +315,12 @@ export default function LabelGenerationPage() {
 
                   <button
                     type="button"
-                    disabled={working || !fssaiOk}
+                    disabled={working || !fssaiOk || selectedOrder.status !== "label_pending"}
+                    title={
+                      selectedOrder.status !== "label_pending"
+                        ? "Labels are already approved for this order"
+                        : undefined
+                    }
                     onClick={handleGenerateLabels}
                     className="w-full rounded-lg bg-[#245C43] px-5 py-3 text-sm font-semibold text-white hover:bg-[#173D30] disabled:cursor-not-allowed disabled:bg-gray-400"
                   >
