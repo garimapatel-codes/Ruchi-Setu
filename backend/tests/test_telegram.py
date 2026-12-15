@@ -411,3 +411,11 @@ def test_notify_prefers_telegram_then_whatsapp_then_seller_forward(tg, monkeypat
     links.unlink(SELLER_CHAT)
     with pytest.raises(RuntimeError):
         notify.deliver(to_buyer, seller_phone=demo_seller_phone())
+
+
+def test_request_urls_with_the_token_are_not_logged():
+    import logging
+
+    import app.main  # noqa: F401 - sets up logging
+
+    assert logging.getLogger("httpx").getEffectiveLevel() >= logging.WARNING

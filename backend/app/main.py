@@ -24,6 +24,9 @@ from app.models import InboundKind, InboundMessage, OutboundKind, OutboundMessag
 load_dotenv()
 
 logging.basicConfig(level=logging.INFO)
+# httpx logs every request's full URL; Telegram's URLs contain the bot token.
+logging.getLogger("httpx").setLevel(logging.WARNING)
+logging.getLogger("httpcore").setLevel(logging.WARNING)
 log = logging.getLogger(__name__)
 app = FastAPI(title="Ruchi-Setu")
 
