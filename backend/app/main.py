@@ -53,6 +53,14 @@ for _module in (products, stock, orders, fssai, public):
 def startup() -> None:
     init_db()
     _seed_demo_if_empty()
+    _register_telegram()
+
+
+def _register_telegram() -> None:
+    """If TELEGRAM_BOT_TOKEN is set, point the Telegram bot at this server."""
+    from app import telegram
+
+    telegram.register_webhook(os.getenv("PUBLIC_BASE_URL"))
 
 
 def _seed_demo_if_empty() -> None:
@@ -221,3 +229,52 @@ async def receive_webhook(request: Request, background_tasks: BackgroundTasks) -
         background_tasks.add_task(_process_messages, accepted)
 
     return {"ok": True}
+
+
+@app.post("/telegram/webhook")
+async def receive_telegram(request: Request, background_tasks: BackgroundTasks) -> dict:
+    """Telegram posts every message sent to the bot here. Answer fast, work after."""
+    from app import telegram
+
+    secret = telegram.webhook_secret()
+    sent = request.headers.get("X-Telegram-Bot-Api-Secret-Token") or ""
+    if not secret or not hmac.compare_digest(secret, sent):
+        raise HTTPException(status_code=403, detail="Not from our Telegram bot.")
+
+    try:
+        payload = json.loads((await request.body()).decode("utf-8"))
+    except (UnicodeDecodeError, json.JSONDecodeError) as exc:
+        raise HTTPException(status_code=400, detail="Invalid JSON payload.") from exc
+
+    update = telegram.parse_update(payload)
+    if update is None:
+        return {"ok": True}
+
+    message_id = f"tg:{update.update_id}"
+    now = _now_iso()
+    with get_conn() as conn:
+        try:  # Telegram retries when we're slow: handle each update once
+            conn.execute(
+                """
+                INSERT INTO webhook_events (message_id, phone, status, created_at, updated_at)
+                VALUES (?, ?, 'pending', ?, ?)
+                """,
+                (message_id, f"tg-chat:{update.chat_id}", now, now),
+            )
+        except sqlite3.IntegrityError:
+            return {"ok": True}
+
+    background_tasks.add_task(_process_telegram, update)
+    return {"ok": True}
+
+
+def _process_telegram(update) -> None:
+    from app import telegram
+
+    message_id = f"tg:{update.update_id}"
+    try:
+        telegram.process_update(update)
+        _update_webhook_status(message_id, "processed")
+    except Exception as exc:  # noqa: BLE001 - log and keep the server running
+        log.exception("Failed processing Telegram update %s", update.update_id)
+        _update_webhook_status(message_id, "failed", str(exc))

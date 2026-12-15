@@ -139,6 +139,14 @@ CREATE TABLE IF NOT EXISTS messages (
     created_at    TEXT NOT NULL
 );
 
+-- Which Telegram chat belongs to which phone number (set when the person
+-- taps "Share my phone number" in the bot).
+CREATE TABLE IF NOT EXISTS telegram_links (
+    chat_id     INTEGER PRIMARY KEY,
+    phone       TEXT NOT NULL UNIQUE,
+    linked_at   TEXT NOT NULL
+);
+
 -- Deduplication and processing status for incoming WhatsApp webhooks.
 CREATE TABLE IF NOT EXISTS webhook_events (
     message_id  TEXT PRIMARY KEY,

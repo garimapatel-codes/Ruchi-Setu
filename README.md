@@ -46,7 +46,9 @@ Log in as **lakshmi@example.com / demo1234**. To point the website at another ba
 **Forgot password:** the reset link is sent to the seller's WhatsApp and is always printed in the backend terminal (look for "Password reset link").
 
 ## What works where
-| Feature | WhatsApp | Website |
+The chat bot is the same on WhatsApp and Telegram.
+
+| Feature | WhatsApp / Telegram | Website |
 |---|---|---|
 | FSSAI certificate photo → checked status | ✅ | ✅ Profile |
 | Add product (recipe → questions → price check) | ✅ "add product" | ✅ Products form / Assistant |
@@ -58,6 +60,13 @@ Log in as **lakshmi@example.com / demo1234**. To point the website at another ba
 | Mark delivered, cancel | — | ✅ Orders |
 | Voice notes (English) | ✅ | ✅ Assistant 🎤 |
 | Public batch page from the QR (no buyer details) | `/p/<batch>` | `/batch/<batch>` (seller view) |
+
+**Telegram.** Create a bot with @BotFather and set `TELEGRAM_BOT_TOKEN`; the
+backend registers its webhook (`/telegram/webhook`) on start-up when
+`PUBLIC_BASE_URL` is https. The first time a seller opens the bot they tap
+"Share my phone number", which links the chat to the seller with that number.
+A bot can't message people who never opened it, so labels and notes meant for
+a buyer go to the seller with "please forward". `/unlink` disconnects a chat.
 
 ## Scope
 - **Now:** English text and voice notes on WhatsApp + website. Everything on the slides: FSSAI check, products with MRP and cost per jar, nutrition, stock-in, multi-item orders, oldest-jars-first, shortfall + delay message, FSSAI labels with QR, buyer message, dashboard and setup forms.

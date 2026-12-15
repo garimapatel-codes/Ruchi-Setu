@@ -139,17 +139,17 @@ def forgot_password(data: ForgotRequest) -> dict:
     log.warning("Password reset link for %s (valid %s min): %s", data.email, RESET_MINUTES, link)
     try:
         from app.models import OutboundKind, OutboundMessage
-        from app.whatsapp import send
+        from app.notify import deliver
 
-        send(
+        deliver(
             OutboundMessage(
                 to=row["phone"],
                 kind=OutboundKind.text,
                 text=f"Ruchi-Setu password reset link (valid {RESET_MINUTES} minutes):\n{link}",
             )
         )
-    except Exception:  # noqa: BLE001 - WhatsApp may not be set up yet
-        log.info("Could not send the reset link on WhatsApp; use the link in this terminal.")
+    except Exception:  # noqa: BLE001 - no chat app may be set up yet
+        log.info("Could not send the reset link by chat; use the link in this terminal.")
     return reply
 
 

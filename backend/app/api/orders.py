@@ -18,11 +18,11 @@ from app.api.deps import Seller
 from app.db import get_conn
 from app.labels import label as label_mod
 from app.models import FssaiNotVerified, InboundKind, InboundMessage, OrderStatus, OutboundMessage
+from app.notify import deliver
 from app.orchestrator import handle_message, store
 from app.orchestrator.out import ask, nice_date, rupees
 from app.orchestrator.replies import say
 from app.tools import fssai, stock
-from app.whatsapp import send
 
 log = logging.getLogger(__name__)
 router = APIRouter(prefix="/api", tags=["orders"])
@@ -62,11 +62,11 @@ def chat_as_seller(seller, text: str | None = None, button: str | None = None) -
                     ).fetchone()
                 reply["label_id"] = row["id"] if row else None
             to_seller.append(reply)
-        else:  # buyer messages still go out on WhatsApp
+        else:  # buyer messages go out on WhatsApp (or to the seller's Telegram to forward)
             try:
-                send(out)
-            except Exception:  # noqa: BLE001 - WhatsApp may not be set up on this laptop
-                log.warning("Could not send WhatsApp message to buyer %s", out.to)
+                deliver(out, seller_phone=seller["phone"])
+            except Exception:  # noqa: BLE001 - no chat app may be set up on this laptop
+                log.warning("Could not send a message to buyer %s", out.to)
     return to_seller
 
 

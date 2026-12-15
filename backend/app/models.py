@@ -49,6 +49,7 @@ class OutboundKind(StrEnum):
 class Channel(StrEnum):
     whatsapp = "whatsapp"
     web = "web"
+    telegram = "telegram"
 
 
 class IntakeIntent(StrEnum):

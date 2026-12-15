@@ -48,7 +48,7 @@ def e2e_api(tmp_path, monkeypatch):
         )
 
     sent = []
-    monkeypatch.setattr("app.api.orders.send", lambda msg: sent.append(msg))
+    monkeypatch.setattr("app.api.orders.deliver", lambda msg, seller_phone=None: sent.append(msg))
     monkeypatch.setattr(
         router,
         "run_intake",

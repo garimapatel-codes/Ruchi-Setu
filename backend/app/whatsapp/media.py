@@ -33,6 +33,12 @@ def download_media(media_id: str, allowed: set[str] = ALLOWED_CONTENT_TYPES) -> 
 
     Validates the ID, content type and size.
     """
+    if media_id and media_id.startswith("tg:"):  # sent on Telegram, not WhatsApp
+        from app.telegram import download_file
+
+        kind = "audio" if allowed & AUDIO_CONTENT_TYPES else "image"
+        return download_file(media_id[3:], kind)
+
     if not media_id or not _SAFE_MEDIA_ID.fullmatch(media_id):
         raise ValueError("Invalid WhatsApp media ID")
 
