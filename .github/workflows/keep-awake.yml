@@ -1,0 +1,19 @@
+# Keeps the free Render backend awake by opening /health every 10 minutes.
+# GitHub can start scheduled runs a few minutes late; that is fine here.
+name: Keep backend awake
+
+on:
+  schedule:
+    - cron: "*/10 * * * *"
+  workflow_dispatch: # lets you run it by hand from the Actions tab
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Open the health check
+        run: |
+          curl --fail --silent --show-error --max-time 120 \
+            --retry 3 --retry-delay 20 \
+            https://ruchi-setu-api.onrender.com/health
