@@ -3,6 +3,12 @@ import SellerLayout from "../components/SellerLayout";
 
 import { API_URL as API } from "../api";
 
+const LICENCE_NAMES = {
+  basic_registration: "Basic Registration",
+  state_licence: "State Licence",
+  central_licence: "Central Licence",
+};
+
 const inputClass =
   "mt-2 w-full rounded-lg border border-gray-300 px-4 py-3 outline-none focus:border-[#245C43]";
 
@@ -434,17 +440,21 @@ function SellerProfilePage() {
               <div className="mt-3 space-y-1 text-sm text-gray-600">
                 <p>
                   Number format:{" "}
-                  {fssaiStatus.format_ok ? "Valid" : "Invalid"}
+                  {!form.fssai_number ? "Not set" : fssaiStatus.format_ok ? "Valid" : "Invalid"}
                 </p>
 
                 <p>
                   Licence type:{" "}
-                  {fssaiStatus.type_held}
+                  {LICENCE_NAMES[fssaiStatus.type_held] || "Not set"}
                 </p>
 
                 <p>
                   Expiry:{" "}
-                  {fssaiStatus.not_expired ? "Not expired" : "Expired"}
+                  {!form.fssai_valid_until
+                    ? "Not set"
+                    : fssaiStatus.not_expired
+                      ? "Not expired"
+                      : "Expired"}
                 </p>
               </div>
 
