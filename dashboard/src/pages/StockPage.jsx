@@ -2,6 +2,7 @@
 import { useEffect, useState } from "react";
 import { api, formatDate as formatIsoDate } from "../api";
 import SellerLayout from "../components/SellerLayout";
+import StockAlertLevels from "../components/stock/StockAlertLevels";
 
 // Batches from the backend -> the shape this page uses.
 // Each batch belongs to one pack size, so "product" here means product + pack.
@@ -97,10 +98,14 @@ function StockPage() {
 
   // Stock changes made on this page (newest first).
   const [stockHistory, setStockHistory] = useState([]);
+  // Bumped after every stock change so the low-stock table reloads.
+  const [stockVersion, setStockVersion] = useState(0);
+  const [lowStockAlert, setLowStockAlert] = useState("");
 
   const loadStock = () =>
     Promise.all([api("/api/stock"), api("/api/products"), api("/api/stock/history")])
       .then(([stock, productList, history]) => {
+        setStockVersion((v) => v + 1);
         setBatches(stock.map(toPageBatch));
         setStockHistory(
           history.map((h, index) => ({
@@ -292,7 +297,8 @@ function StockPage() {
       method: "PATCH",
       body: { qty_left: quantity, reason: updateReason.trim() || null },
     })
-      .then(() => {
+      .then((res) => {
+        setLowStockAlert(res.low_stock_alert || "");
         setFifoResult(null);
         closeUpdateStock();
         return loadStock();
@@ -901,6 +907,8 @@ function StockPage() {
             </table>
           </div>
         </section>
+
+        <StockAlertLevels refreshKey={stockVersion} alert={lowStockAlert} />
 
         {/* Stock Movement History */}
         <section className="rounded-xl border border-[#EAE4D8] bg-white p-5 shadow-sm">

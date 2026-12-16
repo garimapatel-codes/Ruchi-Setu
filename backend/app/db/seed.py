@@ -146,6 +146,7 @@ def seed() -> None:
             "buyers",
             "batches",
             "cost_settings",
+            "stock_alert_levels",
             "pack_sizes",
             "products",
             "sellers",

@@ -17,9 +17,10 @@ from app.models import (
     InboundMessage,
     IntakeIntent,
     OrderStatus,
+    OutboundKind,
     OutboundMessage,
 )
-from app.orchestrator import drafts, product_setup, store
+from app.orchestrator import drafts, low_stock, product_setup, store
 from app.orchestrator.out import ask as _ask
 from app.orchestrator.out import doc as _doc
 from app.orchestrator.out import nice_date, rupees
@@ -65,6 +66,13 @@ def handle_message(msg: InboundMessage) -> list[OutboundMessage]:
     if state == AWAITING_BUYER_PHONE and msg.kind in (InboundKind.contacts, InboundKind.text):
         return _on_buyer_phone(seller, msg, ctx)
 
+    # Stock questions work any time, even halfway through an order (the draft stays).
+    if msg.kind in (InboundKind.text, InboundKind.audio) and msg.text:
+        if low_stock.wants_level(msg.text):
+            return _set_alert_level(seller, msg)
+        if low_stock.wants_stock(msg.text):
+            return _show_stock(seller, msg)
+
     if state in drafts.STATES and msg.kind in (
         InboundKind.text,
         InboundKind.audio,
@@ -85,6 +93,43 @@ def handle_message(msg: InboundMessage) -> list[OutboundMessage]:
         return _on_text(seller, msg)
 
     return [_text(msg.phone, say("help"))]
+
+
+# --- stock -------------------------------------------------------------------------
+
+
+def _show_stock(seller, msg: InboundMessage) -> list[OutboundMessage]:
+    items = low_stock.summary(seller["id"], _today(msg))
+    product = low_stock.product_in(msg.text, store.product_refs(seller["id"]))
+    if product is not None:
+        items = [i for i in items if i.product_id == product.product_id]
+    return [_text(msg.phone, low_stock.stock_text(items, product.name if product else None))]
+
+
+def _set_alert_level(seller, msg: InboundMessage) -> list[OutboundMessage]:
+    parsed = low_stock.parse_level(msg.text, store.product_refs(seller["id"]))
+    if parsed is None:
+        return [_text(msg.phone, say("alert_level_unclear"))]
+    product, packs, level = parsed
+    for label in packs:
+        pack = store.pack_size(product.product_id, label)
+        low_stock.set_level(pack["id"], level)
+    done = say("alert_level_set", product=product.name, packs=" and ".join(packs), level=level)
+    out = [_text(msg.phone, done)]
+    return _with_stock_alerts(seller, msg, out)
+
+
+def _with_stock_alerts(seller, msg: InboundMessage, out: list) -> list[OutboundMessage]:
+    """After stock changes: warn once about packs that just went below their level."""
+    items = low_stock.new_alerts(seller["id"], _today(msg))
+    if items:
+        alert = _text(msg.phone, low_stock.alert_text(items))
+        # Keep a question with buttons (Approve / Redo...) as the last message.
+        if out and out[-1].kind == OutboundKind.buttons:
+            out.insert(len(out) - 1, alert)
+        else:
+            out.append(alert)
+    return out
 
 
 # --- FSSAI certificate photo ----------------------------------------------------
@@ -208,7 +253,7 @@ def _on_button(seller, msg: InboundMessage, state: str, ctx: dict) -> list[Outbo
     phone = msg.phone
 
     if action == "STOCK_OK" and state == AWAITING_STOCK_OK and ctx.get("stock"):
-        return _add_batch(seller, phone, ctx["stock"])
+        return _with_stock_alerts(seller, msg, _add_batch(seller, phone, ctx["stock"]))
     if action in ("PRICE_OK", "PRICE_EDIT") and raw_id.isdigit():
         return product_setup.on_button(seller, phone, action, int(raw_id))
     if action in drafts.PICK_ACTIONS:
@@ -221,19 +266,19 @@ def _on_button(seller, msg: InboundMessage, state: str, ctx: dict) -> list[Outbo
     order_id = order["id"]
 
     if action == "YES" and order["status"] == OrderStatus.awaiting_confirm:
-        return _confirm(seller, phone, order_id)
+        return _with_stock_alerts(seller, msg, _confirm(seller, phone, order_id))
     if action == "NO" and order["status"] == OrderStatus.awaiting_confirm:
         stock.release(order_id)
         store.set_order_status(order_id, OrderStatus.cancelled)
         store.set_state(phone, IDLE)
-        return [_text(phone, say("cancelled"))]
+        return _with_stock_alerts(seller, msg, [_text(phone, say("cancelled"))])
     if action == "APPROVE" and order["status"] == OrderStatus.label_pending:
         return _approve(seller, phone, order, ctx)
     if action == "REDO" and order["status"] == OrderStatus.label_pending:
         stock.release(order_id)
         store.set_order_status(order_id, OrderStatus.cancelled)
         store.set_state(phone, IDLE)
-        return [_text(phone, say("ask_what_to_fix"))]
+        return _with_stock_alerts(seller, msg, [_text(phone, say("ask_what_to_fix"))])
     if action in ("SEND", "SKIP") and state == AWAITING_DELAY_OK:
         store.set_state(phone, IDLE)
         if action == "SKIP":

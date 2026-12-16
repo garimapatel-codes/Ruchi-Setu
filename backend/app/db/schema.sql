@@ -139,6 +139,15 @@ CREATE TABLE IF NOT EXISTS messages (
     created_at    TEXT NOT NULL
 );
 
+-- Warn the seller when sellable jars of a pack fall below this level.
+-- No row = the default level (10). `alerted` = a warning was sent and stock
+-- hasn't been topped up since, so it isn't sent again.
+CREATE TABLE IF NOT EXISTS stock_alert_levels (
+    pack_size_id  INTEGER PRIMARY KEY REFERENCES pack_sizes(id),
+    alert_below   INTEGER NOT NULL CHECK (alert_below >= 0),
+    alerted       INTEGER NOT NULL DEFAULT 0
+);
+
 -- Which Telegram chat belongs to which phone number (set when the person
 -- taps "Share my phone number" in the bot).
 CREATE TABLE IF NOT EXISTS telegram_links (

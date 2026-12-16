@@ -7,7 +7,7 @@ from pydantic import BaseModel, Field
 
 from app.api.deps import Seller
 from app.db import get_conn
-from app.orchestrator import store
+from app.orchestrator import low_stock, store
 from app.tools import batches, stock
 
 router = APIRouter(prefix="/api", tags=["stock"])
@@ -46,6 +46,7 @@ def add_batch(body: BatchIn, seller: Seller) -> dict:
         batch = batches.create_batch(body.product_id, body.pack_size_id, body.qty, body.made_on)
     except ValueError as exc:
         raise HTTPException(422, str(exc)) from exc
+    low_stock.new_alerts(seller["id"], date.today().isoformat())  # topped up: warn again later
     return batch.model_dump()
 
 
@@ -80,7 +81,65 @@ def correct_batch(batch_id: int, body: BatchCorrection, seller: Seller) -> dict:
                 datetime.now().isoformat(timespec="seconds"),
             ),
         )
-    return {"id": batch_id, "batch_no": row["batch_no"], "qty_left": body.qty_left}
+    alert = _low_stock_alert(seller)
+    return {
+        "id": batch_id,
+        "batch_no": row["batch_no"],
+        "qty_left": body.qty_left,
+        "low_stock_alert": alert,
+    }
+
+
+def _low_stock_alert(seller) -> str | None:
+    """Warn once (on the website and by chat) about packs that just went below their level."""
+    items = low_stock.new_alerts(seller["id"], date.today().isoformat())
+    if not items:
+        return None
+    text = low_stock.alert_text(items)
+    try:
+        from app.models import OutboundKind, OutboundMessage
+        from app.notify import deliver
+
+        deliver(OutboundMessage(to=seller["phone"], kind=OutboundKind.text, text=text))
+    except Exception:  # noqa: BLE001 - no chat app may be connected; the page still shows it
+        pass
+    return text
+
+
+class AlertLevel(BaseModel):
+    alert_below: int = Field(ge=0, le=100000)
+
+
+@router.get("/stock/levels")
+def stock_levels(seller: Seller) -> list[dict]:
+    """Sellable jars per pack (not past best-before) and each pack's low-stock level."""
+    return [
+        {
+            "pack_size_id": i.pack_size_id,
+            "product_id": i.product_id,
+            "product": i.product,
+            "pack": i.pack,
+            "sellable": i.sellable,
+            "expired": i.expired,
+            "alert_below": i.alert_below,
+            "low": i.low,
+        }
+        for i in low_stock.summary(seller["id"], date.today().isoformat())
+    ]
+
+
+@router.put("/stock/levels/{pack_size_id}")
+def set_stock_level(pack_size_id: int, body: AlertLevel, seller: Seller) -> dict:
+    pack = store.pack_size_by_id(pack_size_id)
+    product = store.product(pack["product_id"]) if pack else None
+    if product is None or product["seller_id"] != seller["id"]:
+        raise HTTPException(404, "Pack not found.")
+    low_stock.set_level(pack_size_id, body.alert_below)
+    return {
+        "pack_size_id": pack_size_id,
+        "alert_below": body.alert_below,
+        "low_stock_alert": _low_stock_alert(seller),
+    }
 
 
 @router.get("/stock/history")

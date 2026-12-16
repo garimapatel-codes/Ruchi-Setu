@@ -1,9 +1,10 @@
 # Ruchi-Setu website tests (Selenium)
 
-84 browser tests that click through the whole website the way a seller would:
+91 browser tests that click through the whole website the way a seller would:
 home page, register, login and password recovery, the login guard, dashboard,
 profile, products and costing, stock, orders, labels (preview, approve, PDF
-download), delivery, cancelling, the assistant, and the public QR page.
+download), delivery, cancelling, low-stock levels and alerts, the assistant, and the
+public QR page.
 
 ## Setup (once)
 

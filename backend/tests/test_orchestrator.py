@@ -241,8 +241,8 @@ def test_short_stock_sends_plan_and_delay_goes_only_after_send(fakes):
 
     out = router.handle_message(tap(f"YES:{order_id}"))
     assert all(m.to == SELLER for m in out)  # nothing to the buyer yet
-    assert "Not enough stock" in out[0].text
-    assert [b.id for b in out[0].buttons] == [f"SEND:{order_id}", f"SKIP:{order_id}"]
+    assert "Not enough stock" in out[-1].text  # a low-stock warning may come just before
+    assert [b.id for b in out[-1].buttons] == [f"SEND:{order_id}", f"SKIP:{order_id}"]
     assert store.order(order_id, 1)["status"] == "short"
 
     out = router.handle_message(tap(f"SEND:{order_id}"))

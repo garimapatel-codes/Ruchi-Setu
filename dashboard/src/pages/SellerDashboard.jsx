@@ -7,22 +7,30 @@ import SellerLayout from "../components/SellerLayout";
 function SellerDashboard() {
   const [products, setProducts] = useState([]);
   const [stock, setStock] = useState([]);
+  const [levels, setLevels] = useState([]);
   const [orders, setOrders] = useState([]);
   const [loadError, setLoadError] = useState('');
 
   useEffect(() => {
-    Promise.all([api('/api/products'), api('/api/stock'), api('/api/orders')])
-      .then(([productList, stockList, orderList]) => {
+    Promise.all([
+      api('/api/products'),
+      api('/api/stock'),
+      api('/api/orders'),
+      api('/api/stock/levels'),
+    ])
+      .then(([productList, stockList, orderList, levelList]) => {
         setProducts(productList);
         setStock(stockList);
         setOrders(orderList);
+        setLevels(levelList);
       })
       .catch((error) => setLoadError(error.message));
   }, []);
 
   const pageStatus = (order) => ORDER_STATUS[order.status] || order.status;
+  // Orders still needing the seller: not yet approved, delivered or cancelled.
   const pendingCount = orders.filter((o) =>
-    ['Pending', 'Short', 'Labels Ready'].includes(pageStatus(o))
+    ['awaiting_buyer_phone', 'awaiting_confirm', 'short', 'label_pending'].includes(o.status)
   ).length;
 
   const stats = [
@@ -63,16 +71,17 @@ function SellerDashboard() {
       status: pageStatus(order),
     }));
 
-  // Stock left per product + pack, lowest first.
-  const stockByPack = {};
-  for (const batch of stock) {
-    const name = `${batch.product} · ${batch.pack}`;
-    stockByPack[name] = (stockByPack[name] || 0) + batch.qty_left;
-  }
-  const lowStockItems = Object.entries(stockByPack)
-    .map(([name, left]) => ({ name, stock: left }))
-    .sort((a, b) => a.stock - b.stock)
-    .slice(0, 4);
+  // Packs below their low-stock level first, then the lowest others (4 shown).
+  const lowStockItems = [...levels]
+    .sort((a, b) => (b.low - a.low) || (a.sellable - b.sellable))
+    .slice(0, 4)
+    .map((l) => ({
+      name: `${l.product} · ${l.pack}`,
+      stock: l.sellable,
+      level: l.alert_below,
+      low: l.low,
+    }));
+  const lowCount = levels.filter((l) => l.low).length;
 
   return (
     <SellerLayout>
@@ -218,7 +227,9 @@ function SellerDashboard() {
             </div>
 
             <p className="mt-2 text-sm text-gray-500">
-              Products that may need restocking.
+              {lowCount
+                ? `${lowCount} pack${lowCount === 1 ? '' : 's'} below the alert level.`
+                : 'Every pack is above its alert level.'}
             </p>
 
             <div className="mt-5 space-y-5">
@@ -228,19 +239,20 @@ function SellerDashboard() {
                     <span className="font-medium text-[#173D30]">
                       {item.name}
                     </span>
-                    <span className="font-semibold text-[#D96B32]">
-                      {item.stock} jars left
+                    <span className={`font-semibold ${item.low ? 'text-[#D96B32]' : 'text-[#245C43]'}`}>
+                      {item.stock} left{item.low ? ' ⚠️' : ''}
                     </span>
                   </div>
 
                   <div className="mt-2 h-2 overflow-hidden rounded-full bg-[#F1ECE3]">
                     <div
-                      className="h-full rounded-full bg-[#D96B32]"
+                      className={`h-full rounded-full ${item.low ? 'bg-[#D96B32]' : 'bg-[#245C43]'}`}
                       style={{
-                        width: `${Math.min(item.stock * 5, 100)}%`,
+                        width: `${Math.min((item.stock / Math.max(item.level * 2, 1)) * 100, 100)}%`,
                       }}
                     />
                   </div>
+                  <p className="mt-1 text-xs text-gray-500">Alert below {item.level}</p>
                 </div>
               ))}
             </div>

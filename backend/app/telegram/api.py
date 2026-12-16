@@ -135,6 +135,7 @@ def register_webhook(public_base_url: str | None) -> bool:
             "setMyCommands",
             commands=[
                 {"command": "start", "description": "Start or link your seller account"},
+                {"command": "stock", "description": "Show my stock"},
                 {"command": "help", "description": "What I can do"},
                 {"command": "unlink", "description": "Disconnect this chat"},
             ],

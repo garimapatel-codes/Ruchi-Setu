@@ -20,9 +20,14 @@ REPLIES_EN = {
     "Please send a photo of your FSSAI registration or licence.",
     "photos_not_ready": "I can't open photos yet. Please upload the certificate on the website.",
     # General
-    "help": "I can take orders and new stock.\n"
+    "help": "I can take orders, log new stock and keep an eye on it.\n"
     '• Forward an order, e.g. "Ramesh 9900000002 wants 24 mango pickle 200g by Friday"\n'
-    '• Log stock, e.g. "made 30 mango 200g today"',
+    '• Log stock, e.g. "made 30 mango 200g today"\n'
+    '• See stock: send "stock" (or "mango stock")\n'
+    '• Low-stock alert: "alert me when mango pickle 200g is below 5"',
+    "alert_level_set": "Done. I'll warn you when {product} {packs} goes below {level}.",
+    "alert_level_unclear": "Tell me the product and the number, e.g. "
+    '"alert me when mango pickle 200g is below 5".',
     "ai_down": "Sorry, I couldn't read that just now. Please send it again in a minute.",
     "unclear": "I couldn't read {what}. Please send the full message again.",
     # Building an order or a batch over a few messages
