@@ -10,6 +10,8 @@ from helpers import (
     click,
     field_by_label,
     go,
+    login,
+    logout,
     type_into,
     wait,
     wait_for_text,
@@ -148,3 +150,150 @@ def test_summary_counts_include_the_new_product(seller, product_name):
     text = body_text(seller)
     total = int(text.split("Total Products")[1].split()[0])
     assert total == len(rows)
+
+
+def _dialog(driver):
+    dialogs = driver.find_elements(By.CSS_SELECTOR, "[role='dialog']")
+    assert dialogs, "Delete confirmation dialog did not appear"
+    return dialogs[0]
+
+
+def test_delete_dialog_opens_and_cancel_sends_no_request(seller, product_name):
+    go(seller, "/seller/products")
+    wait_for_text(seller, product_name)
+    seller.execute_script(
+        "window.__deleteCalls = 0;"
+        "const orig = window.fetch;"
+        "window.__origFetch = orig;"
+        "window.fetch = function(url, opts) {"
+        "  if (opts && opts.method === 'DELETE') window.__deleteCalls += 1;"
+        "  return orig.apply(this, arguments);"
+        "};"
+    )
+    try:
+        row = _row(seller, product_name)
+        click(seller, button(seller, "Delete Product", row))
+        dialog = _dialog(seller)
+        assert "Delete Product?" in dialog.text
+        assert f"Are you sure you want to permanently delete {product_name}?" in dialog.text
+
+        click(seller, button(seller, "Cancel", dialog))
+        wait(seller).until(lambda d: not d.find_elements(By.CSS_SELECTOR, "[role='dialog']"))
+        assert seller.execute_script("return window.__deleteCalls;") == 0
+        assert product_name in body_text(seller)
+    finally:
+        seller.execute_script(
+            "if (window.__origFetch) { window.fetch = window.__origFetch; }"
+        )
+
+
+def test_delete_in_use_product_shows_cannot_delete_and_keeps_product(seller):
+    go(seller, "/seller/products")
+    wait_for_text(seller, "Mango Pickle")
+    click(seller, button(seller, "Delete Product", _row(seller, "Mango Pickle")))
+    dialog = _dialog(seller)
+    assert "Are you sure you want to permanently delete Mango Pickle?" in dialog.text
+    click(seller, button(seller, "Delete Product", dialog))
+
+    wait_for_text(seller, "Cannot Delete Product")
+    text = body_text(seller)
+    assert (
+        "This product cannot be deleted because it is currently being used in one or more "
+        "batches, orders, stock records or other records." in text
+    )
+    assert _row(seller, "Mango Pickle")
+    seller.refresh()
+    wait_for_text(seller, "Mango Pickle")
+
+
+def test_delete_loading_state_prevents_duplicate_requests_and_handles_error(seller, product_name):
+    go(seller, "/seller/products")
+    wait_for_text(seller, product_name)
+    seller.execute_script(
+        "window.__deleteCalls = 0;"
+        "const orig = window.fetch;"
+        "window.__origFetch = orig;"
+        "window.fetch = function(url, opts) {"
+        "  if (opts && opts.method === 'DELETE') {"
+        "    window.__deleteCalls += 1;"
+        "    return new Promise((resolve) => setTimeout(() => resolve("
+        "      new Response(JSON.stringify({detail: 'Simulated server error.'}), {"
+        "        status: 500, headers: {'Content-Type': 'application/json'}"
+        "      })"
+        "    ), 350));"
+        "  }"
+        "  return orig.apply(this, arguments);"
+        "};"
+    )
+    try:
+        click(seller, button(seller, "Delete Product", _row(seller, product_name)))
+        dialog = _dialog(seller)
+        confirm_btn = button(seller, "Delete Product", dialog)
+        # Rapidly click twice in the same tick to test duplicate-request guard.
+        seller.execute_script("arguments[0].click(); arguments[0].click();", confirm_btn)
+
+        wait(seller).until(lambda d: "Deleting..." in _dialog(d).text)
+        assert confirm_btn.get_attribute("disabled") is not None
+
+        wait_for_text(seller, "Simulated server error.")
+        assert seller.execute_script("return window.__deleteCalls;") == 1
+        assert _row(seller, product_name)
+    finally:
+        seller.execute_script(
+            "if (window.__origFetch) { window.fetch = window.__origFetch; }"
+        )
+
+
+def test_delete_unused_product_removes_it_and_persists_across_pages(seller, product_name):
+    go(seller, "/seller/products")
+    wait_for_text(seller, product_name)
+    total_before = int(body_text(seller).split("Total Products")[1].split()[0])
+
+    click(seller, button(seller, "Delete Product", _row(seller, product_name)))
+    dialog = _dialog(seller)
+    click(seller, button(seller, "Delete Product", dialog))
+
+    wait_for_text(seller, f"{product_name} was permanently deleted.")
+    wait(seller).until(
+        lambda d: not d.find_elements(
+            By.XPATH, f"//tbody/tr[contains(normalize-space(.), {xpath_text(product_name)})]"
+        )
+    )
+    total_after = int(body_text(seller).split("Total Products")[1].split()[0])
+    assert total_after == total_before - 1
+
+    # Persists after browser refresh.
+    seller.refresh()
+    wait_for_text(seller, "Product Catalogue")
+    assert product_name not in body_text(seller)
+
+    # Not selectable in Stock or Orders dropdowns.
+    go(seller, "/seller/stock")
+    wait_for_text(seller, "Batch Inventory")
+    click(seller, button(seller, "+ Add Stock"))
+    stock_form = seller.find_element(
+        By.XPATH, "//form[.//button[normalize-space()='Confirm & Add Batch']]"
+    )
+    stock_options = stock_form.find_element(By.TAG_NAME, "select").text
+    assert product_name not in stock_options
+
+    go(seller, "/seller/orders")
+    wait_for_text(seller, "Create New Order")
+    order_options = seller.find_element(By.ID, "order-product").text
+    assert product_name not in order_options
+
+    # Persists after logging out and logging back in, and dashboard count matches.
+    logout(seller)
+    login(seller)
+    wait_for_text(seller, "Business Overview")
+    wait(seller).until(
+        lambda d: (
+            d.find_element(
+                By.XPATH, "//div[.//p[normalize-space()='Total Products']]//h3"
+            ).text.strip()
+            == str(total_after)
+        )
+    )
+    go(seller, "/seller/products")
+    wait_for_text(seller, "Product Catalogue")
+    assert product_name not in body_text(seller)

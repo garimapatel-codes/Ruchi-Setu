@@ -183,10 +183,16 @@ def _ask(seller, phone, draft, field, i, what) -> OutboundMessage:
             phone, text, [(f"PRODUCT:{p.product_id}", p.name) for p in refs.values()]
         )
     if field == "pack":
+        if product is None:
+            store.set_state(phone, "idle")
+            return _text(phone, say("unclear", what="that product"))
         packs = store.packs_for(product.product_id)
         text = say("ask_pack", product=product.name, packs=" or ".join(p["label"] for p in packs))
         return _with_buttons(phone, text, [(f"PACK:{p['id']}", p["label"]) for p in packs])
     if field == "qty":
+        if product is None:
+            store.set_state(phone, "idle")
+            return _text(phone, say("unclear", what="that product"))
         key = "ask_qty_stock" if what == "stock" else "ask_qty"
         return _text(phone, say(key, product=product.name, pack=it["pack"]))
     if field == "buyer_name":
@@ -216,7 +222,8 @@ def _fill_order(seller, draft: dict, field: str, i: int, msg) -> bool:
         it["qty"] = it["qty"] or None
         return True
     if field == "pack":
-        pack = match_pack(text, refs[it["product_id"]])
+        product = refs.get(it["product_id"])
+        pack = match_pack(text, product) if product else None
         if pack is None:
             return False
         it["pack"] = pack
@@ -344,7 +351,8 @@ def _fill_stock(seller, draft: dict, field: str, msg) -> bool:
         draft.update(product_id=product.product_id, pack=match_pack(_grams_only(text), product))
         return True
     if field == "pack":
-        pack = match_pack(text, refs[draft["product_id"]])
+        product = refs.get(draft["product_id"])
+        pack = match_pack(text, product) if product else None
         if pack is None:
             return False
         draft["pack"] = pack
@@ -361,6 +369,14 @@ def _fill_stock(seller, draft: dict, field: str, msg) -> bool:
 # --- answers and buttons ----------------------------------------------------------
 
 
+def _has_deleted_product(refs: dict, state: str, draft: dict) -> bool:
+    if state == FILLING_ORDER:
+        return any(
+            it.get("product_id") and it["product_id"] not in refs for it in draft.get("items", [])
+        )
+    return bool(draft.get("product_id") and draft["product_id"] not in refs)
+
+
 def on_answer(seller, msg, state: str, ctx: dict, read_whole) -> list[OutboundMessage]:
     """The seller replied while a draft was open.
 
@@ -373,6 +389,9 @@ def on_answer(seller, msg, state: str, ctx: dict, read_whole) -> list[OutboundMe
         return [_text(phone, say("draft_dropped"))]
 
     draft, field = ctx["draft"], ctx["asking"]
+    if _has_deleted_product(_refs(seller), state, draft):
+        store.set_state(phone, "idle")
+        return [_text(phone, say("unclear", what="that product"))]
 
     def fill() -> bool:
         if state == FILLING_ORDER:
@@ -418,6 +437,9 @@ def on_pick(seller, phone: str, action: str, raw_id: str, state: str, ctx: dict)
     draft, field = ctx["draft"], ctx["asking"]
     target = draft["items"][ctx.get("item", 0)] if state == FILLING_ORDER else draft
     refs = _refs(seller)
+    if _has_deleted_product(refs, state, draft):
+        store.set_state(phone, "idle")
+        return [_text(phone, say("unclear", what="that product"))]
 
     if action == "PRODUCT" and field == "product" and int(raw_id) in refs:
         product = refs[int(raw_id)]
