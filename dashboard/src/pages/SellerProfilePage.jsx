@@ -470,6 +470,33 @@ function SellerProfilePage() {
 
           <div className="mt-6 space-y-5">
             <div>
+              <p>Not Registered?  </p>
+              <a
+                href="https://foscos.fssai.gov.in"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="group inline-flex cursor-pointer items-center gap-1.5 rounded-sm text-sm font-semibold text-[#245C43] underline decoration-[#245C43]/60 underline-offset-4 transition-colors duration-150 hover:text-[#173D30] hover:underline hover:decoration-[#173D30] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#245C43] focus-visible:ring-offset-2"
+              >
+                <span>Apply for FSSAI Registration / Licence</span>
+                <svg
+                  xmlns="http://www.w3.org/2000/svg"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  aria-hidden="true"
+                  className="h-4 w-4 shrink-0 transition-transform duration-150 group-hover:translate-x-0.5 group-hover:-translate-y-0.5"
+                >
+                  <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6" />
+                  <polyline points="15 3 21 3 21 9" />
+                  <line x1="10" y1="14" x2="21" y2="3" />
+                </svg>
+              </a>
+            </div>
+
+            <div>
               <label className="text-sm font-medium text-gray-700">
                 FSSAI Registration / Licence Number
               </label>
