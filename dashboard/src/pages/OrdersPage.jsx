@@ -1,8 +1,14 @@
 import { useCallback, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
+import DeliveryDateFilter from "../components/DeliveryDateFilter";
 import SellerLayout from "../components/SellerLayout";
 
 import { API_URL as API_BASE, ORDER_STATUS as STATUS_WORDS } from "../api";
+import {
+  buildDateRangeQuery,
+  resolveDeliveryDateChange,
+  validateDateRange,
+} from "../utils/deliveryDateFilter";
 
 
 const STATUS_BADGE = {
@@ -41,8 +47,12 @@ export default function OrdersPage() {
   const [orders, setOrders] = useState([]);
   const [products, setProducts] = useState([]);
   const [fssaiStatus, setFssaiStatus] = useState(null);
-  const [dateFrom, setDateFrom] = useState("");
-  const [dateTo, setDateTo] = useState("");
+  const [dateFilter, setDateFilter] = useState({
+    dateFrom: "",
+    dateTo: "",
+    notice: "",
+  });
+  const { dateFrom, dateTo } = dateFilter;
 
   const [orderMode, setOrderMode] = useState("form"); // "form" | "text"
   const [typedOrder, setTypedOrder] = useState("");
@@ -66,11 +76,12 @@ export default function OrdersPage() {
       setLoading(false);
       return;
     }
+    if (!validateDateRange(dateFrom, dateTo).valid) {
+      setLoading(false);
+      return;
+    }
     try {
-      const params = new URLSearchParams();
-      if (dateFrom) params.set("from", dateFrom);
-      if (dateTo) params.set("to", dateTo);
-      const query = params.toString() ? `?${params.toString()}` : "";
+      const query = buildDateRangeQuery(dateFrom, dateTo);
 
       const [ordersRes, fssaiRes, productsRes] = await Promise.all([
         fetch(`${API_BASE}/api/orders${query}`, {
@@ -559,36 +570,24 @@ export default function OrdersPage() {
         </div>
 
         {/* Date Filters */}
-        <div className="flex flex-wrap items-end gap-4 rounded-xl border border-[#EAE4D8] bg-white p-4">
-          <div>
-            <label className="block text-xs font-medium text-gray-600">Delivery From</label>
-            <input
-              type="date"
-              value={dateFrom}
-              onChange={(e) => setDateFrom(e.target.value)}
-              className="mt-1 rounded-lg border border-gray-300 px-3 py-2 text-sm"
-            />
-          </div>
-          <div>
-            <label className="block text-xs font-medium text-gray-600">Delivery To</label>
-            <input
-              type="date"
-              value={dateTo}
-              onChange={(e) => setDateTo(e.target.value)}
-              className="mt-1 rounded-lg border border-gray-300 px-3 py-2 text-sm"
-            />
-          </div>
-          <button
-            type="button"
-            onClick={() => {
-              setDateFrom("");
-              setDateTo("");
-            }}
-            className="rounded-lg border border-gray-300 px-3 py-2 text-sm text-gray-700 hover:bg-gray-50"
-          >
-            Clear
-          </button>
-        </div>
+        <DeliveryDateFilter
+          idPrefix="orders"
+          dateFrom={dateFilter.dateFrom}
+          dateTo={dateFilter.dateTo}
+          notice={dateFilter.notice}
+          onChange={(change) =>
+            setDateFilter((prev) =>
+              resolveDeliveryDateChange({
+                currentFrom: prev.dateFrom,
+                currentTo: prev.dateTo,
+                ...change,
+              })
+            )
+          }
+          onClear={() =>
+            setDateFilter({ dateFrom: "", dateTo: "", notice: "" })
+          }
+        />
 
         {/* Orders List */}
         {loading ? (

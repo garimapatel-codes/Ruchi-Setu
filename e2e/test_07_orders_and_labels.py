@@ -166,17 +166,39 @@ def test_confirming_without_enough_stock_gives_a_cooking_plan(seller):
 
 def test_delivery_date_filter(seller, buyer):
     go(seller, "/seller/orders")
+    wait_for_text(seller, "Filter order by date")
     wait_for_text(seller, buyer)
     start, end = seller.find_elements(
         By.XPATH,
-        "//label[contains(., 'Delivery From') or contains(., 'Delivery To')]"
+        "//label[normalize-space()='Delivery from' or normalize-space()='Delivery to']"
         "/following-sibling::input",
     )[:2]
     set_value(seller, start, "2099-01-01")
+    assert end.get_attribute("min") == "2099-01-02"
     set_value(seller, end, "2099-12-31")
     wait_for_text(seller, "No orders found for the selected filter.")
+
+    # Changing Delivery from to >= Delivery to clears Delivery to automatically.
+    set_value(seller, start, "2099-12-31")
+    assert end.get_attribute("value") == ""
+    assert end.get_attribute("min") == "2100-01-01"
+
+    # Invalid manual Delivery to <= Delivery from shows validation error and is not applied.
+    set_value(seller, end, "2099-12-31")
+    wait_for_text(seller, "Delivery to must be later than Delivery from.")
+
     click(seller, button(seller, "Clear"))
     wait_for_text(seller, buyer)
+
+    # Labels page must not display the delivery date filter.
+    go(seller, "/seller/labels")
+    wait_for_text(seller, "Label Generation & Approval")
+    labels_text = body_text(seller)
+    assert "Filter order by date" not in labels_text
+    assert not seller.find_elements(
+        By.XPATH,
+        "//label[normalize-space()='Delivery from' or normalize-space()='Delivery to']",
+    )
 
 
 def test_public_qr_page_shows_label_facts_but_no_buyers(seller, buyer, run_id):
