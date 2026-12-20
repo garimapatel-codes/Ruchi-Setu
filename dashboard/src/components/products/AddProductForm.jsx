@@ -8,11 +8,33 @@ const emptyForm = {
   ingredients: [{ name: "", quantity: "", unit: "g", price: "" }],
   batchYield: "",
   packSizes: [
-    { label: "", netQuantity: "", mrp: "", unitsPerBatch: "" },
+    { label: "", netQuantity: "", mrp: "" },
   ],
   shelfLife: "",
   storageInstructions: "",
 };
+
+function calculateUnitsPerBatch(batchYield, netQuantity) {
+  if (
+    batchYield === "" ||
+    netQuantity === "" ||
+    batchYield == null ||
+    netQuantity == null
+  ) {
+    return "";
+  }
+  const yieldValue = Number(batchYield);
+  const netQtyValue = Number(netQuantity);
+  if (
+    !Number.isFinite(yieldValue) ||
+    !Number.isFinite(netQtyValue) ||
+    yieldValue <= 0 ||
+    netQtyValue <= 0
+  ) {
+    return "";
+  }
+  return String(Math.floor(yieldValue / netQtyValue));
+}
 
 export default function AddProductForm({ onSave, onClose }) {
   const [formData, setFormData] = useState(emptyForm);
@@ -52,6 +74,7 @@ export default function AddProductForm({ onSave, onClose }) {
   };
 
   const updatePackSize = (index, field, value) => {
+    if (field === "unitsPerBatch") return;
     setFormData((previous) => ({
       ...previous,
       packSizes: previous.packSizes.map((pack, i) =>
@@ -65,7 +88,7 @@ export default function AddProductForm({ onSave, onClose }) {
       ...previous,
       packSizes: [
         ...previous.packSizes,
-        { label: "", netQuantity: "", mrp: "", unitsPerBatch: "" },
+        { label: "", netQuantity: "", mrp: "" },
       ],
     }));
   };
@@ -117,20 +140,26 @@ export default function AddProductForm({ onSave, onClose }) {
       return;
     }
 
-    const validPackSizes = formData.packSizes.every(
+    const calculatedPackSizes = formData.packSizes.map((pack) => ({
+      ...pack,
+      unitsPerBatch: calculateUnitsPerBatch(formData.batchYield, pack.netQuantity),
+    }));
+
+    const validPackSizes = calculatedPackSizes.every(
       (pack) =>
         pack.label.trim() &&
         Number.isFinite(Number(pack.netQuantity)) &&
         Number(pack.netQuantity) > 0 &&
         Number.isFinite(Number(pack.mrp)) &&
         Number(pack.mrp) > 0 &&
+        pack.unitsPerBatch !== "" &&
         Number.isFinite(Number(pack.unitsPerBatch)) &&
         Number(pack.unitsPerBatch) > 0
     );
 
     if (!validPackSizes) {
       setError(
-        "Please complete every pack size with valid quantity, MRP and units per batch."
+        "Please complete every pack size with valid quantity, MRP and units per batch (Total Batch Yield must be at least Net Quantity)."
       );
       return;
     }
@@ -139,7 +168,7 @@ export default function AddProductForm({ onSave, onClose }) {
       id: Date.now(),
       name: formData.name.trim(),
       category: formData.category.trim(),
-      packSize: formData.packSizes
+      packSize: calculatedPackSizes
         .map((pack) => pack.label)
         .join(", "),
       cost: null,
@@ -153,7 +182,7 @@ export default function AddProductForm({ onSave, onClose }) {
           price: item.price === "" ? null : Number(item.price),
         })),
         batchYield: Number(formData.batchYield),
-        packSizes: formData.packSizes.map((pack) => ({
+        packSizes: calculatedPackSizes.map((pack) => ({
           ...pack,
           netQuantity: Number(pack.netQuantity),
           mrp: Number(pack.mrp),
@@ -377,88 +406,101 @@ export default function AddProductForm({ onSave, onClose }) {
           </button>
         </div>
 
-        {formData.packSizes.map((pack, index) => (
-          <div key={index} className="rounded-xl bg-[#FFF8E9] p-4">
-            <div className="mb-3 flex items-center justify-between">
-              <p className="text-sm font-semibold text-[#173D30]">
-                Pack Size {index + 1}
-              </p>
-              <button
-                type="button"
-                onClick={() => removePackSize(index)}
-                disabled={formData.packSizes.length === 1}
-                className="text-xs font-medium text-red-500 disabled:opacity-30"
-              >
-                Remove
-              </button>
+        {formData.packSizes.map((pack, index) => {
+          const unitsPerBatch = calculateUnitsPerBatch(
+            formData.batchYield,
+            pack.netQuantity
+          );
+          return (
+            <div key={index} className="rounded-xl bg-[#FFF8E9] p-4">
+              <div className="mb-3 flex items-center justify-between">
+                <p className="text-sm font-semibold text-[#173D30]">
+                  Pack Size {index + 1}
+                </p>
+                <button
+                  type="button"
+                  onClick={() => removePackSize(index)}
+                  disabled={formData.packSizes.length === 1}
+                  className="text-xs font-medium text-red-500 disabled:opacity-30"
+                >
+                  Remove
+                </button>
+              </div>
+
+              <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                <div>
+                  <label className="mb-1 block text-xs text-gray-600">
+                    Pack Label *
+                  </label>
+                  <input
+                    value={pack.label}
+                    onChange={(e) =>
+                      updatePackSize(index, "label", e.target.value)
+                    }
+                    placeholder="200 g jar"
+                    className="w-full rounded-lg border border-gray-200 bg-white px-3 py-2.5 outline-none focus:border-[#245C43]"
+                  />
+                </div>
+
+                <div>
+                  <label className="mb-1 block text-xs text-gray-600">
+                    Net Quantity (g) *
+                  </label>
+                  <input
+                    type="number"
+                    min="1"
+                    value={pack.netQuantity}
+                    onChange={(e) =>
+                      updatePackSize(index, "netQuantity", e.target.value)
+                    }
+                    placeholder="200"
+                    className="w-full rounded-lg border border-gray-200 bg-white px-3 py-2.5 outline-none focus:border-[#245C43]"
+                  />
+                </div>
+
+                <div>
+                  <label className="mb-1 block text-xs text-gray-600">
+                    MRP (₹) *
+                  </label>
+                  <input
+                    type="number"
+                    min="0"
+                    step="0.01"
+                    value={pack.mrp}
+                    onChange={(e) =>
+                      updatePackSize(index, "mrp", e.target.value)
+                    }
+                    placeholder="150"
+                    className="w-full rounded-lg border border-gray-200 bg-white px-3 py-2.5 outline-none focus:border-[#245C43]"
+                  />
+                </div>
+
+                <div>
+                  <label
+                    htmlFor={`units-per-batch-${index}`}
+                    className="mb-1 block text-xs text-gray-600"
+                  >
+                    Units per Batch * <span className="text-gray-400">(auto)</span>
+                  </label>
+                  <input
+                    id={`units-per-batch-${index}`}
+                    type="text"
+                    inputMode="numeric"
+                    readOnly
+                    aria-readonly="true"
+                    aria-label="Units per Batch"
+                    value={unitsPerBatch}
+                    onBeforeInput={(e) => e.preventDefault()}
+                    onPaste={(e) => e.preventDefault()}
+                    onDrop={(e) => e.preventDefault()}
+                    placeholder="Auto-calculated"
+                    className="w-full cursor-not-allowed rounded-lg border border-gray-200 bg-gray-100 px-3 py-2.5 font-medium text-[#173D30] outline-none"
+                  />
+                </div>
+              </div>
             </div>
-
-            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-              <div>
-                <label className="mb-1 block text-xs text-gray-600">
-                  Pack Label *
-                </label>
-                <input
-                  value={pack.label}
-                  onChange={(e) =>
-                    updatePackSize(index, "label", e.target.value)
-                  }
-                  placeholder="200 g jar"
-                  className="w-full rounded-lg border border-gray-200 bg-white px-3 py-2.5 outline-none focus:border-[#245C43]"
-                />
-              </div>
-
-              <div>
-                <label className="mb-1 block text-xs text-gray-600">
-                  Net Quantity (g) *
-                </label>
-                <input
-                  type="number"
-                  min="1"
-                  value={pack.netQuantity}
-                  onChange={(e) =>
-                    updatePackSize(index, "netQuantity", e.target.value)
-                  }
-                  placeholder="200"
-                  className="w-full rounded-lg border border-gray-200 bg-white px-3 py-2.5 outline-none focus:border-[#245C43]"
-                />
-              </div>
-
-              <div>
-                <label className="mb-1 block text-xs text-gray-600">
-                  MRP (₹) *
-                </label>
-                <input
-                  type="number"
-                  min="0"
-                  step="0.01"
-                  value={pack.mrp}
-                  onChange={(e) =>
-                    updatePackSize(index, "mrp", e.target.value)
-                  }
-                  placeholder="150"
-                  className="w-full rounded-lg border border-gray-200 bg-white px-3 py-2.5 outline-none focus:border-[#245C43]"
-                />
-              </div>
-
-              <div>
-                <label className="mb-1 block text-xs text-gray-600">
-                  Units per Batch *
-                </label>
-                <input
-                  type="number"
-                  min="1"
-                  value={pack.unitsPerBatch}
-                  onChange={(e) =>
-                    updatePackSize(index, "unitsPerBatch", e.target.value)
-                  }
-                  placeholder="25"
-                  className="w-full rounded-lg border border-gray-200 bg-white px-3 py-2.5 outline-none focus:border-[#245C43]"
-                />
-              </div>
-            </div>
-          </div>
-        ))}
+          );
+        })}
       </section>
 
       {/* Storage and shelf life */}

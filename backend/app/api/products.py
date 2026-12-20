@@ -97,11 +97,43 @@ def read_recipe(body: RecipeIn, seller: Seller) -> SetupResult:
 @router.post("", status_code=201)
 def add_product(body: ProductIn, seller: Seller) -> dict:
     """Save a product from the form, then add the buyer note + nutrition estimate."""
-    missing = [p.label for p in body.pack_sizes if not p.mrp_paise or not p.units_per_batch]
-    if not body.pack_sizes or missing:
-        raise HTTPException(422, f"Each pack size needs an MRP and packs per batch: {missing}")
+    if not body.pack_sizes:
+        raise HTTPException(422, "At least one pack size is required.")
+
+    if body.batch_yield_g is not None and body.batch_yield_g <= 0:
+        raise HTTPException(422, "Batch yield must be greater than zero.")
+
+    invalid_qty = [p.label for p in body.pack_sizes if p.net_qty_g <= 0]
+    if invalid_qty:
+        raise HTTPException(422, f"Each pack size needs a positive net quantity: {invalid_qty}")
+
+    missing_mrp = [p.label for p in body.pack_sizes if not p.mrp_paise or p.mrp_paise <= 0]
+    if missing_mrp:
+        raise HTTPException(422, f"Each pack size needs a positive MRP: {missing_mrp}")
+
+    if body.batch_yield_g is not None:
+        pack_sizes = []
+        for p in body.pack_sizes:
+            units = body.batch_yield_g // p.net_qty_g
+            if units <= 0:
+                raise HTTPException(
+                    422,
+                    f"Total batch yield must be at least net quantity for pack '{p.label}'.",
+                )
+            pack_sizes.append(p.model_copy(update={"units_per_batch": units}))
+    else:
+        missing_units = [
+            p.label for p in body.pack_sizes if not p.units_per_batch or p.units_per_batch <= 0
+        ]
+        if missing_units:
+            raise HTTPException(
+                422, f"Each pack size needs an MRP and packs per batch: {missing_units}"
+            )
+        pack_sizes = body.pack_sizes
+
     draft = SetupResult(
-        **body.model_dump(exclude={"packaging_paise", "fuel_paise", "labour_paise"})
+        **body.model_dump(exclude={"packaging_paise", "fuel_paise", "labour_paise", "pack_sizes"}),
+        pack_sizes=pack_sizes,
     )
     product_id = store.save_product(
         seller["id"], draft, [body.packaging_paise, body.fuel_paise, body.labour_paise]

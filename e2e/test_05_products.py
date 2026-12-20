@@ -80,7 +80,9 @@ def test_add_a_product_with_ingredient_prices(seller, product_name):
     type_into(_placeholder(form, "200 g jar"), "150 g pack")
     type_into(_placeholder(form, "200"), "150")
     type_into(_placeholder(form, "150"), "80")
-    type_into(_placeholder(form, "25"), "8")
+    units_box = field_by_label(seller, "Units per Batch", form)[0]
+    assert units_box.get_attribute("readonly") is not None
+    assert units_box.get_attribute("value") == "8"
     type_into(_placeholder(form, "e.g. 180"), "60")
     type_into(_placeholder(form, "e.g. Store in a cool, dry place."), "Keep airtight.")
     click(seller, form.find_element(By.CSS_SELECTOR, "button[type=submit]"))

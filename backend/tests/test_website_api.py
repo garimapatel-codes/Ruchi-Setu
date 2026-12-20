@@ -465,3 +465,65 @@ def test_demo_order_with_seeded_reservation_can_be_confirmed(api):
 
     assert response.status_code == 200
     assert response.json()
+
+
+def test_units_per_batch_is_computed_from_yield_and_cannot_be_spoofed(api):
+    """Backend always derives units_per_batch = batch_yield_g // net_qty_g when yield is set."""
+    body = {
+        "name": "Millet Laddu",
+        "veg": True,
+        "ingredients": [
+            {"name": "jaggery", "qty_per_batch": 1, "unit": "kg", "cost_per_unit_paise": 6000}
+        ],
+        "pack_sizes": [
+            {
+                "label": "200 g box",
+                "net_qty_g": 200,
+                "mrp_paise": 12000,
+                "units_per_batch": 999,  # spoofed value must be ignored
+            },
+            {
+                "label": "300 g box",
+                "net_qty_g": 300,
+                "mrp_paise": 17000,
+                # omitted units_per_batch must also work
+            },
+        ],
+        "shelf_life_days": 45,
+        "batch_yield_g": 5000,
+    }
+
+    res = api.post("/api/products", json=body)
+    assert res.status_code == 201
+    saved = res.json()
+    assert saved["pack_sizes"][0]["units_per_batch"] == 25  # 5000 // 200
+    assert saved["pack_sizes"][1]["units_per_batch"] == 16  # 5000 // 300
+
+
+@pytest.mark.parametrize(
+    ("batch_yield_g", "net_qty_g"),
+    [
+        (0, 200),
+        (-500, 200),
+        (5000, 0),
+        (5000, -100),
+        (100, 200),  # yields 0 units
+    ],
+)
+def test_units_per_batch_rejects_invalid_yield_or_net_qty(api, batch_yield_g, net_qty_g):
+    body = {
+        "name": "Invalid Yield Product",
+        "veg": True,
+        "ingredients": [{"name": "jaggery", "qty_per_batch": 1, "unit": "kg"}],
+        "pack_sizes": [
+            {
+                "label": "200 g box",
+                "net_qty_g": net_qty_g,
+                "mrp_paise": 12000,
+                "units_per_batch": 10,
+            }
+        ],
+        "shelf_life_days": 30,
+        "batch_yield_g": batch_yield_g,
+    }
+    assert api.post("/api/products", json=body).status_code == 422

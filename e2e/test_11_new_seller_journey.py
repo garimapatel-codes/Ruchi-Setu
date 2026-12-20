@@ -106,7 +106,9 @@ def _add_product(driver, name, category, ingredients, yield_g, packs, shelf, sto
         type_into(_placeholder(form, "200 g jar", i), label)
         type_into(_placeholder(form, "200", i), grams)
         type_into(_placeholder(form, "150", i), mrp)
-        type_into(_placeholder(form, "25", i), units)
+        units_box = field_by_label(driver, "Units per Batch", form)[i]
+        assert units_box.get_attribute("readonly") is not None
+        assert units_box.get_attribute("value") == units
     type_into(_placeholder(form, "e.g. 180"), shelf)
     type_into(_placeholder(form, "e.g. Store in a cool, dry place."), storage)
     click(driver, form.find_element(By.CSS_SELECTOR, "button[type=submit]"))
