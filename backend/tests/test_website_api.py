@@ -556,15 +556,19 @@ def test_adding_stock_updates_short_order_to_awaiting_confirm(api):
     order_id = _create_short_peanut_order(api, "Shortage Buyer", 10, "2026-12-22")
 
     # Also keep an unrelated order status (cancelled) and an unrelated short order (product 2).
-    unrelated_short_id = api.post(
-        "/api/orders",
-        json={
-            "buyer_name": "Other Product Buyer",
-            "buyer_phone": "9876543211",
-            "delivery_date": "2026-12-23",
-            "items": [{"product_id": 2, "pack_size_id": 3, "quantity": 50}],
-        },
-    ).json()[0]["buttons"][0]["id"].split(":")[1]
+    unrelated_short_id = (
+        api.post(
+            "/api/orders",
+            json={
+                "buyer_name": "Other Product Buyer",
+                "buyer_phone": "9876543211",
+                "delivery_date": "2026-12-23",
+                "items": [{"product_id": 2, "pack_size_id": 3, "quantity": 50}],
+            },
+        )
+        .json()[0]["buttons"][0]["id"]
+        .split(":")[1]
+    )
     unrelated_short_id = int(unrelated_short_id)
     api.post(f"/api/orders/{unrelated_short_id}/confirm")
 
