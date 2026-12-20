@@ -264,14 +264,7 @@ def on_button(seller, phone: str, action: str, product_id: int) -> list[Outbound
 
 
 def _on_new_mrp(seller, phone: str, answer: str, ctx: dict) -> list[OutboundMessage]:
-    product = store.product(ctx["product_id"])
-    if product is None or product["seller_id"] != seller["id"]:
-        store.set_state(phone, "idle")
-        return [text(phone, say("unclear", what="that product"))]
     packs = store.product_model(ctx["product_id"]).pack_sizes
-    if ctx["i"] >= len(packs):
-        store.set_state(phone, "idle")
-        return [text(phone, say("unclear", what="that product"))]
     value = parse_rupees(answer)
     if not value:
         return [

@@ -379,16 +379,6 @@ def _approve(seller, phone: str, order, ctx: dict) -> list[OutboundMessage]:
 
 
 def _add_batch(seller, phone: str, draft: dict) -> list[OutboundMessage]:
-    prod = store.product(draft["product_id"])
-    pack = store.pack_size_by_id(draft["pack_size_id"])
-    if (
-        prod is None
-        or pack is None
-        or prod["seller_id"] != seller["id"]
-        or pack["product_id"] != prod["id"]
-    ):
-        store.set_state(phone, IDLE)
-        return [_text(phone, say("unclear", what="that product"))]
     batch = batches.create_batch(
         draft["product_id"], draft["pack_size_id"], draft["qty"], draft["made_on"]
     )

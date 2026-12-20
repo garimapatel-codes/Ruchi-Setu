@@ -4,11 +4,8 @@ Costing and nutrition come from tools/ (the same code WhatsApp uses), never the 
 """
 
 import json
-import sqlite3
-from contextlib import closing
-from typing import Annotated
 
-from fastapi import APIRouter, HTTPException, Path
+from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, Field
 
 from app.agents import run_setup
@@ -224,111 +221,6 @@ def confirm_prices(product_id: int, seller: Seller) -> dict:
     _own(product_id, seller)
     store.confirm_product(product_id)
     return product_json(product_id)
-
-
-_PRODUCT_IN_USE_MESSAGE = (
-    "This product cannot be deleted because it is currently being used in one or more "
-    "batches, orders, stock records or other records. Please ensure that the product is "
-    "no longer in use before attempting to delete it."
-)
-
-
-def _product_has_dependencies(conn: sqlite3.Connection, product_id: int) -> bool:
-    """Check if any batch, stock, order, label or QR record references this product."""
-    checks = (
-        (
-            "SELECT 1 FROM batches "
-            "WHERE product_id = ? "
-            "OR pack_size_id IN (SELECT id FROM pack_sizes WHERE product_id = ?) "
-            "LIMIT 1",
-            (product_id, product_id),
-        ),
-        (
-            "SELECT 1 FROM order_items "
-            "WHERE product_id = ? "
-            "OR pack_size_id IN (SELECT id FROM pack_sizes WHERE product_id = ?) "
-            "LIMIT 1",
-            (product_id, product_id),
-        ),
-        (
-            "SELECT 1 FROM order_allocations oa "
-            "LEFT JOIN order_items oi ON oi.id = oa.order_item_id "
-            "LEFT JOIN batches b ON b.id = oa.batch_id "
-            "WHERE oi.product_id = ? OR b.product_id = ? "
-            "LIMIT 1",
-            (product_id, product_id),
-        ),
-        (
-            "SELECT 1 FROM labels l "
-            "LEFT JOIN order_items oi ON oi.id = l.order_item_id "
-            "LEFT JOIN batches b ON b.id = l.batch_id "
-            "WHERE oi.product_id = ? OR b.product_id = ? "
-            "LIMIT 1",
-            (product_id, product_id),
-        ),
-        (
-            "SELECT 1 FROM stock_adjustments sa "
-            "JOIN batches b ON b.id = sa.batch_id "
-            "WHERE b.product_id = ? "
-            "LIMIT 1",
-            (product_id,),
-        ),
-    )
-    return any(conn.execute(sql, params).fetchone() is not None for sql, params in checks)
-
-
-@router.delete("/{product_id}")
-def delete_product(product_id: Annotated[int, Path(gt=0)], seller: Seller) -> dict:
-    """Permanently delete an unused product and its pack/cost configuration."""
-    with closing(get_conn()) as conn:
-        try:
-            conn.execute("BEGIN IMMEDIATE")
-            row = conn.execute(
-                "SELECT id, name, seller_id FROM products WHERE id = ?",
-                (product_id,),
-            ).fetchone()
-            if row is None or row["seller_id"] != seller["id"]:
-                conn.rollback()
-                raise HTTPException(404, "Product not found.")
-
-            if _product_has_dependencies(conn, product_id):
-                conn.rollback()
-                raise HTTPException(409, detail=_PRODUCT_IN_USE_MESSAGE)
-
-            conn.execute(
-                "DELETE FROM stock_alert_levels "
-                "WHERE pack_size_id IN (SELECT id FROM pack_sizes WHERE product_id = ?)",
-                (product_id,),
-            )
-            conn.execute(
-                "DELETE FROM cost_settings "
-                "WHERE pack_size_id IN (SELECT id FROM pack_sizes WHERE product_id = ?)",
-                (product_id,),
-            )
-            conn.execute("DELETE FROM pack_sizes WHERE product_id = ?", (product_id,))
-            deleted = conn.execute(
-                "DELETE FROM products WHERE id = ? AND seller_id = ?",
-                (product_id, seller["id"]),
-            )
-            if deleted.rowcount != 1:
-                conn.rollback()
-                raise HTTPException(404, "Product not found.")
-            conn.commit()
-        except HTTPException:
-            raise
-        except sqlite3.IntegrityError as exc:
-            conn.rollback()
-            raise HTTPException(409, detail=_PRODUCT_IN_USE_MESSAGE) from exc
-        except Exception:
-            conn.rollback()
-            raise
-
-    return {
-        "deleted": True,
-        "id": product_id,
-        "name": row["name"],
-        "message": f"Product '{row['name']}' permanently deleted.",
-    }
 
 
 def _own(product_id: int, seller) -> None:

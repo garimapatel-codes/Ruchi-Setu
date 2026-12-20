@@ -39,15 +39,9 @@ export async function api(path, { method = "GET", body, form } = {}) {
   const data = await response.json().catch(() => null);
   if (!response.ok) {
     const detail = data?.detail;
-    const error = new Error(
-      typeof detail === "string"
-        ? detail
-        : typeof data?.message === "string"
-          ? data.message
-          : "Something went wrong. Please try again."
+    throw new Error(
+      typeof detail === "string" ? detail : "Something went wrong. Please try again."
     );
-    error.status = response.status;
-    throw error;
   }
   return data;
 }

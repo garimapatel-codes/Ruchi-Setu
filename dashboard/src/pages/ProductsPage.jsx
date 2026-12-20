@@ -1,5 +1,5 @@
 
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect } from "react";
 import SellerLayout from "../components/SellerLayout";
 import AddProductForm from "../components/products/AddProductForm";
 import { CostingEditor, FoodInfoEditor } from "../components/products/ProductEditors";
@@ -91,11 +91,6 @@ function ProductsPage() {
   const [isFormOpen, setIsFormOpen] = useState(false);
   const [loadError, setLoadError] = useState("");
   const [isLoading, setIsLoading] = useState(true);
-  const [productToDelete, setProductToDelete] = useState(null);
-  const [deletingProductId, setDeletingProductId] = useState(null);
-  const [successMessage, setSuccessMessage] = useState("");
-  const [deleteError, setDeleteError] = useState(null);
-  const deleteInFlightRef = useRef(false);
 
   const loadProducts = () =>
     api("/api/products")
@@ -172,55 +167,6 @@ function ProductsPage() {
     setSelectedProductId(product.id);
   };
 
-  const requestDeleteProduct = (product) => {
-    if (deleteInFlightRef.current) return;
-    setSuccessMessage("");
-    setDeleteError(null);
-    setProductToDelete(product);
-  };
-
-  const cancelDeleteProduct = () => {
-    if (deleteInFlightRef.current) return;
-    setProductToDelete(null);
-  };
-
-  const confirmDeleteProduct = async () => {
-    if (!productToDelete || deleteInFlightRef.current) return;
-    const target = productToDelete;
-    deleteInFlightRef.current = true;
-    setDeletingProductId(target.id);
-    setSuccessMessage("");
-    setDeleteError(null);
-
-    try {
-      await api(`/api/products/${target.id}`, { method: "DELETE" });
-      setProductToDelete(null);
-      if (selectedProductId === target.id) setSelectedProductId(null);
-      if (foodInfoProductId === target.id) setFoodInfoProductId(null);
-      setProducts((previous) => previous.filter((p) => p.id !== target.id));
-      setSuccessMessage(`${target.name} was permanently deleted.`);
-      await loadProducts();
-    } catch (error) {
-      setProductToDelete(null);
-      if (error.status === 409) {
-        setDeleteError({
-          title: "Cannot Delete Product",
-          message:
-            "This product cannot be deleted because it is currently being used in one or more batches, orders, stock records or other records. Please ensure that the product is no longer in use before attempting to delete it.",
-        });
-      } else {
-        setDeleteError({
-          title: "Could Not Delete Product",
-          message:
-            error.message || "Something went wrong while deleting the product. Please try again.",
-        });
-      }
-    } finally {
-      deleteInFlightRef.current = false;
-      setDeletingProductId(null);
-    }
-  };
-
   return (
     <SellerLayout>
       <div className="space-y-8">
@@ -247,41 +193,6 @@ function ProductsPage() {
           <p className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
             {loadError}
           </p>
-        )}
-
-        {successMessage && (
-          <div
-            role="status"
-            className="flex items-start justify-between gap-4 rounded-xl border border-green-200 bg-green-50 px-4 py-3 text-sm text-green-800"
-          >
-            <p>{successMessage}</p>
-            <button
-              type="button"
-              onClick={() => setSuccessMessage("")}
-              className="text-xs font-semibold text-green-900 hover:underline"
-            >
-              Dismiss
-            </button>
-          </div>
-        )}
-
-        {deleteError && (
-          <div
-            role="alert"
-            className="flex items-start justify-between gap-4 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800"
-          >
-            <div>
-              <p className="font-semibold">{deleteError.title}</p>
-              <p className="mt-1">{deleteError.message}</p>
-            </div>
-            <button
-              type="button"
-              onClick={() => setDeleteError(null)}
-              className="text-xs font-semibold text-red-900 hover:underline"
-            >
-              Dismiss
-            </button>
-          </div>
         )}
 
         {/* Product Summary */}
@@ -490,31 +401,18 @@ function ProductsPage() {
                       </td>
 
                       <td className="px-6 py-4">
-                        <div className="flex flex-wrap items-center gap-2">
-                          <button
-                            onClick={() => openCosting(product)}
-                            disabled={!packSizes.length}
-                            title={
-                              packSizes.length
-                                ? "Set product costing"
-                                : "Add a product with pack details to enable costing"
-                            }
-                            className="whitespace-nowrap rounded-lg bg-[#245C43] px-3 py-2 text-sm font-semibold text-white transition hover:bg-[#173D30] disabled:cursor-not-allowed disabled:bg-gray-300"
-                          >
-                            Set Costing
-                          </button>
-
-                          <button
-                            type="button"
-                            onClick={() => requestDeleteProduct(product)}
-                            disabled={deletingProductId !== null}
-                            className="whitespace-nowrap rounded-lg border border-red-300 px-3 py-2 text-sm font-semibold text-red-700 transition hover:bg-red-50 disabled:cursor-not-allowed disabled:opacity-50"
-                          >
-                            {deletingProductId === product.id
-                              ? "Deleting..."
-                              : "Delete Product"}
-                          </button>
-                        </div>
+                        <button
+                          onClick={() => openCosting(product)}
+                          disabled={!packSizes.length}
+                          title={
+                            packSizes.length
+                              ? "Set product costing"
+                              : "Add a product with pack details to enable costing"
+                          }
+                          className="whitespace-nowrap rounded-lg bg-[#245C43] px-3 py-2 text-sm font-semibold text-white transition hover:bg-[#173D30] disabled:cursor-not-allowed disabled:bg-gray-300"
+                        >
+                          Set Costing
+                        </button>
                       </td>
                     </tr>
                   );
@@ -536,57 +434,6 @@ function ProductsPage() {
             </table>
           </div>
         </div>
-
-        {/* Delete Product Confirmation Dialog */}
-        {productToDelete && (
-          <div
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="delete-product-title"
-            className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4"
-          >
-            <div className="w-full max-w-md rounded-2xl border border-[#EAE4D8] bg-white p-6 shadow-xl">
-              <h2
-                id="delete-product-title"
-                className="text-xl font-bold text-[#173D30]"
-              >
-                Delete Product?
-              </h2>
-              <p className="mt-3 text-sm text-gray-700">
-                Are you sure you want to permanently delete{" "}
-                <span className="font-semibold text-[#173D30]">
-                  {productToDelete.name}
-                </span>
-                ?
-              </p>
-              <p className="mt-2 text-xs text-gray-500">
-                This action cannot be undone. Deletion may be unavailable if the
-                product has associated batches, stock records, orders, or labels.
-              </p>
-
-              <div className="mt-6 flex justify-end gap-3">
-                <button
-                  type="button"
-                  onClick={cancelDeleteProduct}
-                  disabled={deletingProductId !== null}
-                  className="rounded-lg border border-gray-300 px-4 py-2 text-sm font-semibold text-gray-700 hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-50"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="button"
-                  onClick={confirmDeleteProduct}
-                  disabled={deletingProductId !== null}
-                  className="rounded-lg bg-red-600 px-4 py-2 text-sm font-semibold text-white hover:bg-red-700 disabled:cursor-not-allowed disabled:bg-red-400"
-                >
-                  {deletingProductId === productToDelete.id
-                    ? "Deleting..."
-                    : "Delete Product"}
-                </button>
-              </div>
-            </div>
-          </div>
-        )}
       </div>
     </SellerLayout>
   );
