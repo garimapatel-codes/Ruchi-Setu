@@ -7,6 +7,7 @@ from pydantic import BaseModel, Field
 
 from app.api.deps import Seller
 from app.db import get_conn
+from app.models import OrderStatus
 from app.orchestrator import low_stock, store
 from app.tools import batches, stock
 
@@ -33,6 +34,24 @@ def live_stock(seller: Seller) -> list[dict]:
     return rows
 
 
+def _reevaluate_short_orders(seller_id: int, product_id: int) -> list[int]:
+    """Re-check outstanding Stock Shortage orders for `product_id`, oldest delivery first.
+
+    Fully covered orders return to ``awaiting_confirm`` (Waiting for confirm) with
+    their stock reserved; they are never auto-confirmed or dispatched.
+    """
+    updated_ids: list[int] = []
+    for order in store.short_orders(seller_id):
+        lines = store.order_lines(order["id"])
+        if not any(line["product_id"] == product_id for line in lines):
+            continue
+        reserve = stock.reserve(order["id"])
+        if reserve.fully_covered:
+            store.set_order_status(order["id"], OrderStatus.awaiting_confirm)
+            updated_ids.append(order["id"])
+    return updated_ids
+
+
 @router.post("/batches", status_code=201)
 def add_batch(body: BatchIn, seller: Seller) -> dict:
     """Log new stock (same as 'made 30 jars today' on WhatsApp)."""
@@ -46,8 +65,11 @@ def add_batch(body: BatchIn, seller: Seller) -> dict:
         batch = batches.create_batch(body.product_id, body.pack_size_id, body.qty, body.made_on)
     except ValueError as exc:
         raise HTTPException(422, str(exc)) from exc
+    _reevaluate_short_orders(seller["id"], body.product_id)
     low_stock.new_alerts(seller["id"], date.today().isoformat())  # topped up: warn again later
-    return batch.model_dump()
+    with get_conn() as conn:
+        refreshed = conn.execute("SELECT * FROM batches WHERE id = ?", (batch.id,)).fetchone()
+    return dict(refreshed) if refreshed is not None else batch.model_dump()
 
 
 class BatchCorrection(BaseModel):
@@ -81,11 +103,17 @@ def correct_batch(batch_id: int, body: BatchCorrection, seller: Seller) -> dict:
                 datetime.now().isoformat(timespec="seconds"),
             ),
         )
+    if body.qty_left > row["qty_left"]:
+        _reevaluate_short_orders(seller["id"], row["product_id"])
+    with get_conn() as conn:
+        updated_qty = conn.execute(
+            "SELECT qty_left FROM batches WHERE id = ?", (batch_id,)
+        ).fetchone()["qty_left"]
     alert = _low_stock_alert(seller)
     return {
         "id": batch_id,
         "batch_no": row["batch_no"],
-        "qty_left": body.qty_left,
+        "qty_left": updated_qty,
         "low_stock_alert": alert,
     }
 

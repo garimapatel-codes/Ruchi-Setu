@@ -527,3 +527,122 @@ def test_units_per_batch_rejects_invalid_yield_or_net_qty(api, batch_yield_g, ne
         "batch_yield_g": batch_yield_g,
     }
     assert api.post("/api/products", json=body).status_code == 422
+
+
+def _create_short_peanut_order(api, buyer_name: str, qty: int, delivery_date: str) -> int:
+    res = api.post(
+        "/api/orders",
+        json={
+            "buyer_name": buyer_name,
+            "buyer_phone": "9876543210",
+            "delivery_date": delivery_date,
+            "items": [{"product_id": 3, "pack_size_id": 4, "quantity": qty}],
+        },
+    )
+    assert res.status_code == 200
+    order_id = int(res.json()[0]["buttons"][0]["id"].split(":")[1])
+    confirm = api.post(f"/api/orders/{order_id}/confirm")
+    assert confirm.status_code == 200
+    orders = {o["id"]: o for o in api.get("/api/orders").json()}
+    assert orders[order_id]["status"] == "short"
+    return order_id
+
+
+def test_adding_stock_updates_short_order_to_awaiting_confirm(api):
+    """Insufficient stock -> short; adding partial stock keeps short; enough -> awaiting_confirm."""
+    from app.db import get_conn
+
+    # 1. Place and confirm an order when stock is 0 (product 3, pack 4 has 0 batches in seed).
+    order_id = _create_short_peanut_order(api, "Shortage Buyer", 10, "2026-12-22")
+
+    # Also keep an unrelated order status (cancelled) and an unrelated short order (product 2).
+    unrelated_short_id = api.post(
+        "/api/orders",
+        json={
+            "buyer_name": "Other Product Buyer",
+            "buyer_phone": "9876543211",
+            "delivery_date": "2026-12-23",
+            "items": [{"product_id": 2, "pack_size_id": 3, "quantity": 50}],
+        },
+    ).json()[0]["buttons"][0]["id"].split(":")[1]
+    unrelated_short_id = int(unrelated_short_id)
+    api.post(f"/api/orders/{unrelated_short_id}/confirm")
+
+    with get_conn() as conn:
+        conn.execute("UPDATE orders SET status = 'cancelled' WHERE id = 1")
+
+    # 2. Add insufficient stock (4 < 10) -> order stays 'short'.
+    res = api.post(
+        "/api/batches",
+        json={"product_id": 3, "pack_size_id": 4, "qty": 4, "made_on": "2026-12-10"},
+    )
+    assert res.status_code == 201
+    orders = {o["id"]: o for o in api.get("/api/orders").json()}
+    assert orders[order_id]["status"] == "short"
+
+    # 3. Add enough additional stock (6 -> total 10) -> moves to 'awaiting_confirm'.
+    res2 = api.post(
+        "/api/batches",
+        json={"product_id": 3, "pack_size_id": 4, "qty": 6, "made_on": "2026-12-11"},
+    )
+    assert res2.status_code == 201
+
+    # Fresh GET (simulating Orders page refresh) shows persisted 'awaiting_confirm'.
+    orders = {o["id"]: o for o in api.get("/api/orders").json()}
+    assert orders[order_id]["status"] == "awaiting_confirm"
+    assert orders[unrelated_short_id]["status"] == "short"
+    assert orders[1]["status"] == "cancelled"
+
+    # 4. Seller can now confirm the recovered order without double-deducting stock.
+    confirm_again = api.post(f"/api/orders/{order_id}/confirm")
+    assert confirm_again.status_code == 200
+    orders = {o["id"]: o for o in api.get("/api/orders").json()}
+    assert orders[order_id]["status"] == "label_pending"
+    with get_conn() as conn:
+        negatives = conn.execute("SELECT COUNT(*) FROM batches WHERE qty_left < 0").fetchone()[0]
+        total_left = conn.execute(
+            "SELECT COALESCE(SUM(qty_left), 0) FROM batches WHERE product_id = 3"
+        ).fetchone()[0]
+    assert negatives == 0
+    assert total_left == 0
+
+
+def test_multiple_short_orders_do_not_overallocate_and_patch_correct_updates_short(api):
+    """Multiple short orders never share the same inventory; PATCH /batches also re-evaluates."""
+    from app.db import get_conn
+
+    earlier_id = _create_short_peanut_order(api, "Earlier Buyer", 6, "2026-12-20")
+    later_id = _create_short_peanut_order(api, "Later Buyer", 5, "2026-12-25")
+
+    # Add 7 units: covers Earlier Buyer (6), leaves 1 — NOT enough for Later Buyer (5).
+    batch_res = api.post(
+        "/api/batches",
+        json={"product_id": 3, "pack_size_id": 4, "qty": 7, "made_on": "2026-12-10"},
+    )
+    assert batch_res.status_code == 201
+    batch_id = batch_res.json()["id"]
+
+    orders = {o["id"]: o for o in api.get("/api/orders").json()}
+    assert orders[earlier_id]["status"] == "awaiting_confirm"
+    assert orders[later_id]["status"] == "short"
+
+    # Inventory must never go negative or be double-allocated across both orders.
+    with get_conn() as conn:
+        batch_row = conn.execute(
+            "SELECT qty_made, qty_left FROM batches WHERE id = ?", (batch_id,)
+        ).fetchone()
+        allocated_sum = conn.execute(
+            "SELECT COALESCE(SUM(qty), 0) FROM order_allocations WHERE batch_id = ?", (batch_id,)
+        ).fetchone()[0]
+    assert batch_row["qty_left"] >= 0
+    assert batch_row["qty_left"] + allocated_sum == batch_row["qty_made"]
+
+    # Increasing remaining count on the batch via PATCH /api/batches/{id} covers Later Buyer too.
+    patch_res = api.patch(
+        f"/api/batches/{batch_id}",
+        json={"qty_left": 5, "reason": "found extra jars"},
+    )
+    assert patch_res.status_code == 200
+    orders = {o["id"]: o for o in api.get("/api/orders").json()}
+    assert orders[earlier_id]["status"] == "awaiting_confirm"
+    assert orders[later_id]["status"] == "awaiting_confirm"
